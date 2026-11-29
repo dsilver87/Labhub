@@ -18,3 +18,6 @@ Plain ES modules, no build step. Logic lives in `js/lib/` with vitest tests in `
 - `python3 dev/smoke.py [--shots dir]` loads the built extension in headless Chrome, tours every view and the popup, checks keyboard reordering, and fails on any console error (needs `pip install playwright` and Chrome).
 - `python3 dev/release.py <version> [--out dir]` needs a changelog entry first, then stamps the version, runs tests, builds both zips, lints Firefox and copies the zips.
 - Icons are from dashboard-icons and selfh.st (see `NOTICE.md` and `licenses/`).
+
+## Releases
+Add the changelog entry for the new version at the top of `js/lib/changelog.js`, commit and push, then `git tag v<version> && git push origin v<version>`. The Release workflow (`.github/workflows/release.yml`) runs the same checks as `dev/release.py`, builds both zips and publishes a GitHub release with them attached and the changelog entry as its notes.

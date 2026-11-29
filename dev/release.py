@@ -12,7 +12,7 @@ top = re.search(r"CHANGELOG = \[\s*\{ version: '([\d.]+)'", cl)
 if not top or top.group(1) != ver: sys.exit(f'Add a changelog entry for {ver} at the top of js/lib/changelog.js first (top is {top.group(1) if top else "missing"}).')
 cl = re.sub(r"VERSION = '[\d.]+'", f"VERSION = '{ver}'", cl, 1); open('js/lib/changelog.js', 'w').write(cl)
 for f in ('manifest.json', 'package.json'):
-    t = open(f).read(); t = re.sub(r'"version": "[\d.]+"', f'"version": "{ver}"', t, 1); open(f, 'w').write(t)
+    t = open(f).read(); t = re.sub(r'"version":\s*"[\d.]+"', f'"version": "{ver}"', t, 1); open(f, 'w').write(t)
 def run(*c):
     r = subprocess.run(c)
     if r.returncode: sys.exit(f'Failed: {" ".join(c)}')

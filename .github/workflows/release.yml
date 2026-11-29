@@ -1,0 +1,26 @@
+# Publishes a GitHub release with both extension zips when a version tag is pushed.
+#   git tag v0.34.0 && git push origin v0.34.0
+# The changelog entry for that version must already be at the top of js/lib/changelog.js.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Test, build and lint
+        run: python3 dev/release.py "${GITHUB_REF_NAME#v}" --out out
+      - name: Release notes from the changelog
+        run: |
+          node -e "import('./js/lib/changelog.js').then(m => { const c = m.CHANGELOG[0]; console.log('## ' + c.title + '\n\n' + c.items.map(i => '- ' + i).join('\n')); })" > notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/labhub-chrome.zip out/labhub-firefox.zip --title "Labhub ${GITHUB_REF_NAME#v}" --notes-file notes.md
