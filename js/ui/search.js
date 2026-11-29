@@ -3,7 +3,7 @@
 import { h, posterURL } from './dom.js';
 import { label } from '../lib/services.js';
 import { saveState } from '../lib/store.js';
-import { isArr, kindOf, searchArr, searchSeerr, searchProwlarr, grabRelease, PROWLARR_CATS, addOptions, pickDefaults, addArr, requestSeerr, MONITOR_TV, MONITOR_MOVIE, SERIES_TYPES, MIN_AVAILABILITY } from '../lib/search.js';
+import { isArr, kindOf, searchArr, searchSeerr, searchProwlarr, grabRelease, prowlarrOptions, PROWLARR_CATS, addOptions, pickDefaults, addArr, requestSeerr, MONITOR_TV, MONITOR_MOVIE, SERIES_TYPES, MIN_AVAILABILITY } from '../lib/search.js';
 import { bytes } from '../lib/format.js';
 
 export const searchEnv = app => ({ instances: () => app.instances(), settings: () => app.state.settings,
@@ -15,13 +15,26 @@ const DEMO_REL = [['Dune.Part.Two.2024.2160p.WEB-DL', 'NZBgeek', 'usenet', 18.4e
 const DEMO = [['Dune: Part Two', 2024, 'movie', 'Available'], ['Dune: Prophecy', 2024, 'tv', ''], ['Dune', 2021, 'movie', '']];
 
 export function createSearch(env) {
-  let term = '', results = [], busy = false, errs = [], seq = 0, timer = null, open = null, cat = '', proto = '';
+  let term = '', results = [], busy = false, errs = [], seq = 0, timer = null, open = null, cat = '', proto = '', idxId = '', popts = null, ploading = false;
   const optCache = new Map(), forms = new Map(), notes = new Map(), pending = new Set();
   const input = h('input', { class: 'field', type: 'search', placeholder: 'Search movies and shows', 'aria-label': 'Search movies and shows', autocomplete: 'off', spellcheck: 'false' });
   const slot = h('span', { class: 'srch-via' }), head = h('div', { class: 'srch-head' }, input, slot), list = h('div', { class: 'srch-list', 'aria-live': 'polite' });
-  const catSel = h('select', { class: 'field', 'aria-label': 'Category', onchange: e => { cat = e.target.value; run(); } }, PROWLARR_CATS.map(([v, t]) => h('option', { value: v }, t)));
-  const protoSel = h('select', { class: 'field', 'aria-label': 'Protocol', onchange: e => { proto = e.target.value; draw(); } }, [['', 'Torrent and Usenet'], ['torrent', 'Torrent'], ['usenet', 'Usenet']].map(([v, t]) => h('option', { value: v }, t)));
-  const filt = h('div', { class: 'srch-head' }, catSel, protoSel);
+  const mkSel = (lab, on) => h('select', { class: 'field', 'aria-label': lab, onchange: e => on(e.target.value) });
+  const catSel = mkSel('Category', v => { cat = v; run(); }), idxSel = mkSel('Indexer', v => { idxId = v; run(); }), protoSel = mkSel('Protocol', v => { proto = v; const reset = popts && idxId && !popts.indexers.some(x => String(x.id) === idxId && (!proto || x.protocol === proto)); if (reset) idxId = ''; fillFilters(); if (reset) run(); else draw(); });
+  const filt = h('div', { class: 'srch-head' }, catSel, idxSel, protoSel);
+  const fill = (sel, opts, val) => { sel.replaceChildren(...opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(val) ? true : null }, t))); };
+  function fillFilters() {
+    const o = popts, both = o && new Set(o.indexers.map(i => i.protocol)).size > 1;
+    fill(catSel, o ? o.cats : PROWLARR_CATS, cat);
+    idxSel.hidden = !(o && o.indexers.length > 1); if (o) fill(idxSel, [['', 'All indexers'], ...o.indexers.filter(i => !proto || i.protocol === proto).map(i => [String(i.id), i.name])], idxId);
+    protoSel.hidden = o ? !both : false; fill(protoSel, [['', 'Torrent and Usenet'], ['torrent', 'Torrent'], ['usenet', 'Usenet']], proto);
+  }
+  async function loadProwlarr() {
+    if (popts || ploading || env.settings().demo) return; const i = prowl()[0]; if (!i) return; ploading = true;
+    try { popts = await prowlarrOptions(i); ploading = false; } catch { popts = null; } // on failure the built-in categories stay and it is not retried until reopened
+    if (popts) { if (!popts.cats.some(c => c[0] === cat)) cat = ''; if (!popts.indexers.some(x => String(x.id) === idxId)) idxId = ''; } fillFilters();
+  }
+  fillFilters();
   const el = h('div', { class: 'srch' }, head, filt, list);
   const insts = () => env.instances().filter(searchable);
   const arrs = () => insts().filter(isArr), seerrs = () => insts().filter(i => i.type === 'seerr'), prowl = () => insts().filter(i => i.type === 'prowlarr');
@@ -35,7 +48,7 @@ export function createSearch(env) {
     busy = true; errs = []; draw();
     if (env.settings().demo) { results = via() === 'prowlarr' ? DEMO_REL.map(d => ({ key: 'demo:' + d[0], via: 'prowlarr', demo: true, title: d[0], indexer: d[1], protocol: d[2], size: d[3], age: d[4], seeders: d[5], leechers: null, guid: d[0], indexerId: 0, infoUrl: '', inst: prowl()[0] || {} }))
       : DEMO.filter(d => d[0].toLowerCase().includes(q.toLowerCase())).map(d => ({ key: 'demo:' + d[0], via: 'demo', kind: d[2], title: d[0], year: d[1], poster: '', status: d[3], inLibrary: !!d[3], inst: insts()[0] || {} })); busy = false; draw(); return; }
-    const src = sources(), got = await Promise.allSettled(src.map(i => (via() === 'arr' ? searchArr(i, q) : via() === 'seerr' ? searchSeerr(i, q) : searchProwlarr(i, q, cat))));
+    const src = sources(), got = await Promise.allSettled(src.map(i => (via() === 'arr' ? searchArr(i, q) : via() === 'seerr' ? searchSeerr(i, q) : searchProwlarr(i, q, { cat, indexer: idxId }))));
     if (my !== seq) return;
     results = got.flatMap(g => (g.status === 'fulfilled' ? g.value : [])); errs = got.map((g, n) => (g.status === 'rejected' ? `${label(src[n])}: ${g.reason.message}` : null)).filter(Boolean);
     busy = false; draw();
@@ -119,7 +132,7 @@ export function createSearch(env) {
   }
   function draw() {
     const v = via(), m = modes(), shown = v === 'prowlarr' ? results.filter(r => !proto || r.protocol === proto) : results;
-    input.placeholder = v === 'prowlarr' ? 'Search indexers for releases' : 'Search movies and shows'; input.setAttribute('aria-label', input.placeholder); filt.hidden = v !== 'prowlarr';
+    input.placeholder = v === 'prowlarr' ? 'Search indexers for releases' : 'Search movies and shows'; input.setAttribute('aria-label', input.placeholder); filt.hidden = v !== 'prowlarr'; if (v === 'prowlarr') loadProwlarr();
     slot.replaceChildren(...[m.length > 1 ? h('span', { class: 'seg', role: 'group', 'aria-label': 'Search through' }, [['arr', 'Sonarr / Radarr'], ['seerr', 'Seerr'], ['prowlarr', 'Prowlarr']].filter(x => m.includes(x[0])).map(([k, t]) => h('button', { type: 'button', class: k === v ? 'on' : '', 'aria-pressed': k === v ? 'true' : 'false', onclick: async () => { if (k === v) return; await env.setVia(k); results = []; open = null; if (term.trim().length > 1) run(); else draw(); } }, t))) : null].filter(Boolean));
     const kids = [];
     if (!insts().length) kids.push(h('div', { class: 'foot-note' }, 'Add a Sonarr, Radarr, Seerr or Prowlarr service to search.'));

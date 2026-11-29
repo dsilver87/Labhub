@@ -75,9 +75,21 @@ export function fromRelease(inst, o) {
 }
 // Torrents by seeders; Usenet has no seeder count, so it ranks below healthy torrents and above dead ones.
 export const sortReleases = list => [...list].sort((a, b) => (b.protocol === 'usenet' ? 1 : b.seeders || 0) - (a.protocol === 'usenet' ? 1 : a.seeders || 0));
-export async function searchProwlarr(inst, term, cat = '') {
-  const c = PROWLARR_CATS.some(x => x[0] === cat) && cat ? `&categories=${cat}` : '';
-  const r = await req(`${base(inst)}/api/v1/search?query=${encodeURIComponent(term)}&type=search&limit=100&offset=0${c}`, { headers: H(inst) });
+// Filter choices read from the indexers themselves: enabled indexers, their protocols, and the union of the categories they support.
+export function shapeProwlarr(list) {
+  const idx = (Array.isArray(list) ? list : []).filter(i => i && i.enable !== false && i.id != null), cats = new Map();
+  for (const i of idx) for (const c of i.capabilities?.categories || []) {
+    if (c.id == null) continue; cats.set(c.id, String(c.name || c.id));
+    for (const s of c.subCategories || []) if (s.id != null && !cats.has(s.id)) cats.set(s.id, `${c.name} › ${s.name}`);
+  }
+  const ids = [...cats.keys()].sort((a, b) => a - b);
+  return { indexers: idx.map(i => ({ id: i.id, name: String(i.name || i.id), protocol: String(i.protocol).toLowerCase() === 'usenet' ? 'usenet' : 'torrent' })).sort((a, b) => a.name.localeCompare(b.name)),
+    cats: ids.length ? [['', 'All categories'], ...ids.map(id => [String(id), cats.get(id)])] : PROWLARR_CATS, real: ids.length > 0 };
+}
+export async function prowlarrOptions(inst) { return shapeProwlarr(await req(`${base(inst)}/api/v1/indexer`, { headers: H(inst) })); }
+export async function searchProwlarr(inst, term, { cat = '', indexer = '' } = {}) {
+  const c = /^\d+$/.test(cat) ? `&categories=${cat}` : '', x = /^\d+$/.test(String(indexer)) && indexer !== '' ? `&indexerIds=${indexer}` : '';
+  const r = await req(`${base(inst)}/api/v1/search?query=${encodeURIComponent(term)}&type=search&limit=100&offset=0${c}${x}`, { headers: H(inst) });
   return sortReleases((Array.isArray(r) ? r : []).map(o => fromRelease(inst, o)).filter(Boolean)).slice(0, 30);
 }
 export async function grabRelease(inst, rel) {

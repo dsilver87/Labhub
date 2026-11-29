@@ -257,7 +257,7 @@ describe('hosts only', () => {
   });
 });
 
-import { fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd, fromRelease, ageText, sortReleases } from '../js/lib/search.js';
+import { fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd, fromRelease, ageText, sortReleases, shapeProwlarr } from '../js/lib/search.js';
 describe('search and add', () => {
   const sonarr = { id: 's', type: 'sonarr', name: 'Sonarr' }, radarr = { id: 'r', type: 'radarr', name: 'Radarr' };
   it('shapes Sonarr and Radarr lookups, with a poster and whether it is already in the library', () => {
@@ -297,5 +297,22 @@ describe('prowlarr release search', () => {
     expect([ageText(5), ageText(120), ageText(5000), ageText(200000), ageText('x')]).toEqual(['5m', '2h', '3d', '0.4y', '']);
     const mk = (guid, protocol, seeders) => fromRelease(p, { guid, indexerId: 1, protocol, seeders });
     expect(sortReleases([mk('dead', 'torrent', 0), mk('nzb', 'usenet'), mk('big', 'torrent', 90)]).map(r => r.guid)).toEqual(['big', 'nzb', 'dead']);
+  });
+});
+
+describe('prowlarr filters from indexers', () => {
+  it('builds categories, indexers and protocols from what the indexers report', () => {
+    const o = shapeProwlarr([
+      { id: 2, name: 'NZBgeek', enable: true, protocol: 'usenet', capabilities: { categories: [{ id: 2000, name: 'Movies', subCategories: [{ id: 2040, name: 'HD' }] }] } },
+      { id: 5, name: 'Alpha', enable: true, protocol: 'torrent', capabilities: { categories: [{ id: 5000, name: 'TV', subCategories: [{ id: 5070, name: 'Anime' }, { id: 5040, name: 'HD' }] }, { id: 2000, name: 'Movies', subCategories: [] }] } },
+      { id: 9, name: 'Off', enable: false, protocol: 'torrent', capabilities: { categories: [{ id: 3000, name: 'Audio' }] } }]);
+    expect(o.indexers.map(i => i.name)).toEqual(['Alpha', 'NZBgeek']);
+    expect(o.cats.map(c => c[0])).toEqual(['', '2000', '2040', '5000', '5040', '5070']);
+    expect(o.cats.find(c => c[0] === '5070')[1]).toBe('TV › Anime');
+    expect(o.real).toBe(true);
+  });
+  it('falls back to the standard categories when none are reported', () => {
+    const o = shapeProwlarr([{ id: 1, name: 'X', enable: true, protocol: 'torrent' }]); expect(o.real).toBe(false); expect(o.cats.map(c => c[1])).toContain('Movies');
+    expect(shapeProwlarr(null).indexers).toEqual([]);
   });
 });
