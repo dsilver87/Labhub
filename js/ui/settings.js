@@ -213,9 +213,12 @@ function hostsCard(app) {
       return h('div', { class: 'item', style: { padding: '4px 0', flexWrap: 'wrap', gap: '6px' } }, name, addr,
         h('button', { class: 'btn sm', type: 'button', onclick: () => { draft = false; draw(); } }, 'Cancel'));
     };
+    // Column headings use the same flex sizes as the rows, and invisible stand-ins for the right-hand items, so they line up.
+    const heads = () => h('div', { class: 'item lt', style: { padding: '0', flexWrap: 'wrap', gap: '6px' }, 'aria-hidden': 'true' }, h('span', { style: { flex: '1 1 140px' } }, 'Name'), h('span', { style: { flex: '1 1 180px' } }, 'Address'),
+      h('span', { style: { minWidth: '78px' } }), h('button', { class: 'btn sm', type: 'button', tabindex: '-1', style: { visibility: 'hidden' } }, 'Remove'));
     const sug = hostSuggestions(st.instances, hosts).slice(0, 6);
     card.replaceChildren(h('h3', {}, 'Hosts'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Save the machines your services run on, such as a Docker VM or a NAS. A service can then use a host plus a port, and moving a machine is one change here. The extension can\'t scan your network, so addresses come from what you enter.'),
-      ...(hosts.length || draft ? [h('div', { class: 'list' }, hosts.map(row), draft ? draftRow() : null)] : []), err,
+      ...(hosts.length || draft ? [h('div', { class: 'list' }, heads(), hosts.map(row), draft ? draftRow() : null)] : []), err,
       ...(sug.length ? [h('div', { class: 'lt', style: { marginTop: '4px' } }, 'Already in use'), h('div', { class: 'list' }, sug.map(x => h('div', { class: 'item', style: { padding: '4px 0', gap: '8px' } },
         h('div', { class: 'tx' }, h('div', { class: 'ti' }, x.address), h('div', { class: 'su wrap' }, x.instances.map(label).join(', '))),
         h('button', { class: 'btn sm', type: 'button', disabled: hosts.length >= MAX_HOSTS ? true : null, onclick: async () => {
@@ -248,7 +251,7 @@ function dashboardsCard(app) {
         if (r.error) { alert(r.error); draw(); return; }
         app.state.dashboards = r.dashboards; app.state.instances = r.instances; reconcile(app.state); await saveState(app.state); draw(); app.rebuild(false);
       }, ['Show', 'Hide'], p.name + ' dashboard')));
-    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. Add your own with the + beside Dashboards in the sidebar.'), h('div', { class: 'list' }, allRow, ...rows));
+    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. A ready-made dashboard has Reset to preset in its Edit layout if you want its default layout back. Add your own with the + beside Dashboards in the sidebar.'), h('div', { class: 'list' }, allRow, ...rows));
   };
   draw(); return card;
 }
