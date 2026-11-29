@@ -1,0 +1,115 @@
+import { h, icon, svg, posterURL } from './dom.js';
+import { label, openUrl, SERVICES } from '../lib/services.js';
+import { ago } from '../lib/format.js';
+import { SIZES } from '../lib/layout.js';
+import { viewData, itemTitle } from '../lib/views.js';
+
+function poster(inst, row, st) {
+  const el = h('div', { class: 'poster', 'aria-hidden': 'true' }, (row.title || '?')[0]);
+  if (row.poster && inst.posters && !st.demo) posterURL(inst, { path: row.poster, auth: row.posterAuth }).then(u => { el.textContent = ''; el.replaceWith(Object.assign(h('img', { class: 'poster', src: u, alt: '' }))); }).catch(() => {});
+  return el;
+}
+function rowEl(inst, row, ctx) {
+  const hasPoster = 'poster' in row || inst.type === 'seerr';
+  const run = (a, id) => async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, id, a.key, a.confirm)) === false) btn.disabled = false; };
+  const btns = row.actions ? h('div', { class: 'acts' }, row.actions.map(a => h('button', { class: 'btn sm' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), onclick: run(a, row.id) }, a.label))) : null;
+  const right = btns && row.right ? h('div', { class: 'acts', style: { alignItems: 'center' } }, h('span', { class: 'rt' }, row.right), btns) : btns || (row.right ? h('span', { class: 'rt' }, row.right) : null);
+  return h('div', { class: 'item' }, hasPoster ? poster(inst, row, ctx) : null,
+    h('div', { class: 'tx' }, h('div', { class: 'ti', title: row.title }, row.title), row.sub ? h('div', { class: 'su' }, row.sub) : null,
+      row.progress != null ? h('div', { class: 'bar' }, h('i', { style: { width: Math.min(100, row.progress) + '%' } })) : null), right);
+}
+// The service's own warnings (e.g. an indexer it can't reach). Quiet when there are none.
+function healthEl(list) {
+  const shown = list.slice(0, 3), more = list.length - shown.length;
+  return h('div', { class: 'hlth', role: 'status' }, shown.map(x => h('div', { class: 'state ' + (x.type === 'error' ? 'bad' : x.type === 'notice' ? 'info' : 'warn') }, x.message || x.source)), more > 0 ? h('div', { class: 'sm muted' }, `+${more} more in the service's own health page`) : null);
+}
+// Widget header: grip, title, then either the open link or (in edit mode) size and hide controls.
+function headEl(ctx, wid, size, ic, title, link, extra, insts = []) {
+  const spin = insts.some(i => ctx.busy?.has(i.id));
+  const rbtn = !ctx.editing && ctx.refresh && !ctx.demo ? h('button', { class: 'btn sm iconbtn' + (spin ? ' spin' : ''), type: 'button', 'aria-label': 'Refresh', title: 'Refresh', disabled: spin ? true : null, onclick: () => ctx.refresh(insts) }, svg('refresh', 14)) : null;
+  return h('header', { class: 'compact' },
+    ctx.editing ? h('span', { class: 'grip', draggable: 'true', title: 'Drag to reorder', 'aria-label': 'Drag to reorder' }, svg('grip')) : null,
+    h('h2', {}, ic, h('span', { class: 't' }, title)), extra || null,
+    ctx.editing ? [h('span', { class: 'seg', role: 'group', 'aria-label': 'Size' }, SIZES.map(s => h('button', { type: 'button', class: s === size ? 'on' : '', 'aria-label': 'Size ' + s, 'aria-pressed': s === size, onclick: () => ctx.setSize(wid, s) }, s))),
+      h('button', { class: 'btn sm', type: 'button', 'aria-label': ctx.hideLabel || 'Hide', title: ctx.hideLabel || 'Hide', onclick: () => ctx.hide(wid) }, svg(ctx.hideLabel ? 'x' : 'eyeoff'))]
+      : [rbtn, link]);
+}
+// A small tile for services that have no data to show: icon, name and an Open link.
+export function linkEl(inst, ctx, wid) {
+  const size = ctx.layout.sizes[wid] || 'S', c = { ...ctx, refresh: null }, url = openUrl(inst);
+  let host = ''; try { host = new URL(url).host; } catch { /* not a URL */ }
+  return h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': label(inst) },
+    headEl(c, wid, size, icon(inst, ctx.settings.iconStyle, 18), label(inst), url ? h('a', { class: 'sm', href: url, target: ctx.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, 'Open ↗') : null, null, []),
+    host ? h('div', { class: 'foot-note' }, host) : null);
+}
+export function widgetEl(inst, ctx0, view = null, wid = inst.id) {
+  const ctx = { ...ctx0, act: (i, id, k, c) => ctx0.act(i, id, k, c, wid) };
+  const st = ctx.cache[inst.id] || {}, size = ctx.layout.sizes[wid] || 'M';
+  const head = headEl(ctx, wid, size, icon(inst, ctx.settings.iconStyle, 18), itemTitle(inst, view, label(inst)),
+    h('a', { class: 'sm', href: openUrl(inst), target: ctx.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, 'Open ↗'), null, [inst]);
+  const body = [];
+  const d = viewData(inst, view, st.data);
+  if (st.error) body.push(h('div', { class: 'state bad' }, h('b', {}, st.kind === 'auth' ? 'Sign-in failed. ' : st.kind === 'timeout' ? 'Not responding. ' : 'Unavailable. '), st.error, st.data ? ' Showing last data.' : ''));
+  if (d) {
+    if (d.health?.length) body.push(healthEl(d.health));
+    if (d.stats?.length) body.push(h('div', { class: 'stats' }, d.stats.map(s => h('div', { class: 'stat' }, h('div', { class: 'v tone-' + (s.tone || 'none') }, s.v), h('div', { class: 'k' }, s.k)))));
+    if (d.rows?.length) body.push(h('div', { class: 'list' }, d.listTitle ? h('div', { class: 'lt' }, d.listTitle) : null, d.rows.map(r => rowEl(inst, r, ctx))));
+    else if (d.listTitle && !st.error) body.push(h('div', { class: 'foot-note' }, 'Nothing to show.'));
+    for (const x of d.extra || []) if (x.rows?.length) body.push(h('div', { class: 'list' }, h('div', { class: 'lt' }, x.title), x.rows.map(r => rowEl(inst, r, ctx))));
+    if (d.controls?.length && !ctx.editing) body.push(h('div', { class: 'acts ctl', role: 'group', 'aria-label': 'Controls' }, d.controls.map(c => h('button', { class: 'btn sm' + (c.danger ? ' danger' : ''), onclick: async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, null, c.key, c.confirm)) === false) btn.disabled = false; } }, c.label))));
+    if (d.foot) body.push(h('div', { class: 'foot-note' }, d.foot));
+  } else if (!st.error) body.push(h('div', { class: 'state load' }, 'Loading…'));
+  if (st.notice && (!st.notice.wid || st.notice.wid === wid)) body.push(h('div', { class: 'state ' + (st.notice.bad ? 'bad' : 'note'), role: 'status' }, st.notice.text));
+  const w = h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': itemTitle(inst, view, label(inst)) }, head, body);
+  if (st.ts && !ctx.editing) w.append(h('div', { class: 'foot-note', style: { marginTop: 'auto' } }, 'Updated ' + ago(st.ts)));
+  return w;
+}
+
+// Merge Sonarr and Radarr upcoming into one dated list. Pure, so it can be tested.
+export function mergeUpcoming(sources, cache) {
+  const rows = [], errors = [];
+  for (const inst of sources) {
+    const st = cache[inst.id] || {};
+    if (st.error) errors.push({ inst, text: st.error });
+    for (const r of st.data?.upcoming || st.data?.rows || []) rows.push({ ...r, inst, kind: inst.type });
+  }
+  rows.sort((a, b) => (a.when ? Date.parse(a.when) : Infinity) - (b.when ? Date.parse(b.when) : Infinity));
+  return { rows, errors };
+}
+const KIND = { sonarr: 'TV', radarr: 'Film' };
+export const DAY_CHOICES = [7, 14, 30, 0];
+// kind: 'both' | 'sonarr' | 'radarr'; days: 0 = everything loaded. Undated rows are kept.
+export function filterUpcoming(rows, kind = 'both', days = 0, now = Date.now()) {
+  return rows.filter(r => (kind === 'both' || r.kind === kind) && (!days || !r.when || Date.parse(r.when) <= now + days * 864e5));
+}
+function dayChip(r) { return r.right || ''; }
+// One widget for several Sonarr/Radarr services: List or Posters, chosen in the header and remembered.
+export function combinedEl(sources, ctx, wid) {
+  const size = ctx.layout.sizes[wid] || 'L', mode = ctx.settings.upcomingMode === 'posters' ? 'posters' : 'list';
+  const merged = mergeUpcoming(sources, ctx.cache), errors = merged.errors;
+  const kind = ['sonarr', 'radarr'].includes(ctx.settings.upcomingKind) ? ctx.settings.upcomingKind : 'both';
+  const days = DAY_CHOICES.includes(ctx.settings.upcomingDays) ? ctx.settings.upcomingDays : 0;
+  const rows = filterUpcoming(merged.rows, kind, days);
+  const loading = sources.some(i => !ctx.cache[i.id]?.data && !ctx.cache[i.id]?.error);
+  const set = m => () => ctx.setSetting('upcomingMode', m);
+  const toggle = h('span', { class: 'seg', role: 'group', 'aria-label': 'View' }, [['list', 'List'], ['posters', 'Posters']].map(([k, t]) => h('button', { type: 'button', class: k === mode ? 'on' : '', 'aria-pressed': k === mode, onclick: set(k) }, t)));
+  const names = [...new Set(sources.map(i => i.type))];
+  const ic = sources.length ? h('span', { class: 'icpair' }, sources.map(i => icon(i, ctx.settings.iconStyle, 18))) : null;
+  const hasKinds = names.length > 1;
+  const filters = ctx.editing ? null : h('div', { class: 'acts', style: { alignItems: 'center', marginBottom: '8px' } },
+    hasKinds ? h('span', { class: 'seg', role: 'group', 'aria-label': 'Show' }, [['both', 'Both'], ['sonarr', 'TV'], ['radarr', 'Film']].map(([k, t]) => h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': k === kind, onclick: () => ctx.setSetting('upcomingKind', k) }, t))) : null,
+    h('select', { class: 'field sm', 'aria-label': 'Days ahead', onchange: e => ctx.setSetting('upcomingDays', +e.target.value) }, DAY_CHOICES.map(n => h('option', { value: n, selected: n === days ? true : null }, n ? `Next ${n} days` : 'All loaded'))));
+  const body = filters ? [filters] : [];
+  for (const e of errors) body.push(h('div', { class: 'state bad' }, h('b', {}, label(e.inst) + ': '), e.text));
+  if (rows.length) {
+    if (mode === 'posters') body.push(h('div', { class: 'pgrid' }, rows.map(r => h('div', { class: 'pcard', title: `${r.title}${r.sub ? ' · ' + r.sub : ''}` },
+      h('div', { class: 'pimg' }, poster(r.inst, r, ctx), h('span', { class: 'chip kind-' + r.kind }, KIND[r.kind]), r.right ? h('span', { class: 'when' }, dayChip(r)) : null),
+      h('div', { class: 'ti' }, r.title), r.sub ? h('div', { class: 'su' }, r.sub) : null))));
+    else body.push(h('div', { class: 'list' }, rows.map(r => h('div', { class: 'item' }, poster(r.inst, r, ctx),
+      h('div', { class: 'tx' }, h('div', { class: 'ti', title: r.title }, r.title), r.sub ? h('div', { class: 'su' }, r.sub) : null),
+      h('span', { class: 'chip tagcol kind-' + r.kind }, KIND[r.kind]), h('span', { class: 'rt cdate' }, r.right || ''), ))));
+  } else if (loading) body.push(h('div', { class: 'state load' }, 'Loading…'));
+  else if (!errors.length) body.push(h('div', { class: 'foot-note' }, merged.rows.length ? 'Nothing matches these filters.' : 'Nothing upcoming.'));
+  const w = h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': 'Upcoming · Sonarr + Radarr' }, headEl(ctx, wid, size, ic, 'Upcoming · ' + names.map(n => n === 'sonarr' ? 'Sonarr' : 'Radarr').join(' + '), null, ctx.editing ? null : toggle, sources), body);
+  return w;
+}

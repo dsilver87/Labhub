@@ -1,0 +1,61 @@
+// A widget "view" is a focused slice of one service's data. Every view of a service shares one fetch.
+// Item ids: "<instanceId>" for the Overview, "<instanceId>#<viewKey>" for other views.
+import { hasWidget } from './services.js';
+import { normalise, normaliseDash, visible } from './layout.js';
+const stats = { key: 'stats', label: 'Stats', size: 'S', pick: d => ({ stats: d.stats, foot: d.foot, health: d.health }) };
+const main = (key, label, controls = false) => ({ key, label, pick: d => ({ rows: d.rows, listTitle: label, controls: controls ? d.controls : undefined }) });
+const extra0 = (key, label, controls = false) => ({ key, label, pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: label, controls: controls ? d.controls : undefined }) });
+const COMBINED = 'combined', COMBINED_ID = 'combined#upcoming', COMBINED_TITLE = 'Upcoming · Sonarr + Radarr';
+const arr = [main('upcoming', 'Upcoming'), extra0('queue', 'Queue'), stats, { key: COMBINED, label: 'Upcoming (Sonarr + Radarr)', size: 'L', pick: d => ({ rows: d.rows }) }];
+const dl = [main('queue', 'Queue', true), stats];
+export const VIEWS = {
+  sonarr: arr, radarr: arr, nzbget: dl, sabnzbd: dl,
+  seerr: [main('requests', 'Requests'), stats],
+  plex: [main('streams', 'Streams'), stats], jellyfin: [main('streams', 'Streams'), extra0('latest', 'Recently added'), stats], tautulli: [main('streams', 'Streams'), stats],
+  dockhand: [main('environments', 'Environments'), extra0('containers', 'Containers', true), stats],
+  proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats],
+  audiobookshelf: [main('list', 'Continue listening'), stats], kavita: [main('list', 'Recently added'), stats],
+  prowlarr: [main('health', 'Health'), stats], 'home-assistant': [main('entities', 'Entities'), stats],
+  unraid: [main('disks', 'Disks'), stats], 'uptime-kuma': [main('monitors', 'Monitors'), stats], tailscale: [main('devices', 'Devices'), stats], immich: [main('libraries', 'Libraries'), stats],
+  'nginx-proxy-manager': [main('hosts', 'Proxy hosts'), extra0('certificates', 'Certificates'), stats],
+  unifi: [main('devices', 'Devices'), { key: 'clients', label: 'Clients', pick: d => ({ stats: d.clientStats, rows: d.extra?.[0]?.rows || [], listTitle: 'Clients' }) },
+    { key: 'internet', label: 'Internet', size: 'S', pick: d => ({ stats: d.internet?.stats, foot: d.internet?.foot, health: d.internet?.health }) }, stats],
+  'pi-hole': [{ ...stats, pick: d => ({ stats: d.stats, foot: d.foot, controls: d.controls }) }]
+};
+export const viewsFor = type => VIEWS[type] || [];
+export const viewKeys = type => viewsFor(type).map(v => v.key);
+export const findView = (type, key) => viewsFor(type).find(v => v.key === key);
+export const itemId = (inst, view) => (view ? `${inst.id}#${view}` : inst.id);
+export const parseItem = id => { const [inst, view] = String(id).split('#'); return { inst, view: view || null }; };
+// All dashboard items for the given instances, in a stable order.
+export function widgetItems(instances) {
+  const out = [], sources = []; let at = -1;
+  for (const inst of instances) {
+    if (!hasWidget(inst)) { out.push({ id: inst.id, inst, view: 'link', link: true }); continue; } // link-only services get a small link tile
+    if (inst.widget) out.push({ id: itemId(inst), inst, view: null });
+    for (const k of viewKeys(inst.type)) { // every widget a service offers is available; Add widget places it
+      if (!findView(inst.type, k)) continue;
+      if (k === COMBINED) { if (!sources.length) at = out.length; sources.push(inst); } else out.push({ id: itemId(inst, k), inst, view: k });
+    }
+  }
+  // One merged Upcoming widget for every Sonarr/Radarr that has it ticked.
+  if (sources.length) out.splice(at, 0, { id: COMBINED_ID, inst: sources[0], insts: sources, view: COMBINED, combined: true });
+  return out;
+}
+export const layoutIds = instances => widgetItems(instances).map(i => i.id);
+export const defaultSizes = instances => Object.fromEntries(widgetItems(instances).filter(i => i.link || (i.view && findView(i.inst.type, i.view)?.size)).map(i => [i.id, i.link ? 'S' : findView(i.inst.type, i.view).size]));
+export const needsData = inst => hasWidget(inst) && (inst.widget || (inst.views || []).length > 0);
+// The data a given view shows. Overview (null) is everything.
+export function viewData(inst, view, d) {
+  if (!view || !d) return d;
+  const v = findView(inst.type, view);
+  return v ? { badge: d.badge, ...v.pick(d) } : d;
+}
+export function itemTitle(inst, view, name) { if (view === COMBINED) return COMBINED_TITLE; const v = view && findView(inst.type, view); return v ? `${name} · ${v.label}` : name; }
+// Each service's first widget (Overview, or its first focused one) lands on All automatically; the rest wait in the tray.
+export const extraIds = instances => { const seen = new Set(), out = []; for (const it of widgetItems(instances)) { if (it.combined || it.link || seen.has(it.inst.id)) out.push(it.id); else seen.add(it.inst.id); } return out; };
+export const allLayout = (layout, instances) => normalise(layout, layoutIds(instances), defaultSizes(instances), extraIds(instances));
+export const dashLayout = (layout, instances) => normaliseDash(layout, layoutIds(instances), defaultSizes(instances));
+// Dashboard tabs with their widget counts, All first. Used by the popup and anywhere a dashboard list is needed.
+export const dashboardList = (st, instances) => [{ id: 'all', name: 'All', count: visible(allLayout(st.layout, instances)).length },
+  ...(st.dashboards || []).filter(d => !d.hidden).map(d => ({ id: d.id, name: d.name, preset: d.preset, count: dashLayout(d.layout, instances).order.length }))];

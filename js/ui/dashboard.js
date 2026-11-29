@@ -1,0 +1,138 @@
+import { appIconSrc } from '../lib/appicon.js';
+import { h, svg, icon } from './dom.js';
+import { hasWidget, label, openUrl } from '../lib/services.js';
+import * as L from '../lib/layout.js';
+import { loadInstance, ping, hasAccess } from '../lib/api.js';
+import { getCache, setCache, saveState, uid, MAX_DASHBOARDS } from '../lib/store.js';
+import { widgetEl, combinedEl, linkEl } from './widgets.js';
+import { presetOf } from '../lib/presets.js';
+import { ago } from '../lib/format.js';
+import { isStale } from '../lib/diag.js';
+import { widgetItems, defaultSizes, needsData, itemTitle, allLayout, dashLayout } from '../lib/views.js';
+
+export function createDashboard(app) {
+  const root = h('div', { class: 'scroll' });
+  let editing = false, draft = null, timers = [], cache = {}, keyh = null, visH = null;
+  const items = () => widgetItems(app.instances());
+  const eligible = () => app.instances().filter(needsData);
+  const allDashes = () => app.state.dashboards || [];
+  const dashes = () => allDashes().filter(d => !d.hidden);
+  const curId = () => { const id = app.state.settings.lastDash; return dashes().some(d => d.id === id) ? id : 'all'; };
+  const curDash = () => dashes().find(d => d.id === curId()) || null; // null = All
+  const norm = l => (curDash() ? dashLayout(l, app.instances()) : allLayout(l, app.instances()));
+  const stored = () => (curDash() ? curDash().layout : app.state.layout);
+  async function switchTo(id) { if (editing) return; app.state.settings.lastDash = id; await saveState(app.state); render(); }
+  const sync = () => { app.setTitle?.(curDash() ? curDash().name : 'Dashboard'); app.emitStatus(); };
+  async function newDashboard() {
+    if (allDashes().length >= MAX_DASHBOARDS) { alert(`You can have up to ${MAX_DASHBOARDS} extra dashboards.`); return; }
+    const name = (prompt('Name for the new dashboard', '') || '').trim().slice(0, 30);
+    if (!name) return;
+    const d = { id: uid(), name, layout: { order: [], hidden: [], sizes: {} } };
+    app.state.dashboards = [...allDashes(), d]; app.state.settings.lastDash = d.id; await saveState(app.state);
+    editing = true; draft = norm(d.layout); render();
+  }
+  const links = () => app.instances().filter(i => !items().some(x => (x.insts || [x.inst]).some(y => y.id === i.id)));
+
+  const busy = new Set();
+  async function refresh(inst, force) {
+    const prev = cache[inst.id] || {};
+    busy.add(inst.id); if (force === 'manual') render();
+    try {
+      const data = await loadInstance(inst, { demo: app.state.settings.demo });
+      cache[inst.id] = { ts: Date.now(), data };
+      app.status[inst.id] = 'ok'; app.cacheBadge[inst.id] = data?.badge || 0;
+    } catch (e) { cache[inst.id] = { ...prev, error: e.message, kind: e.kind, ts: prev.ts }; app.status[inst.id] = 'bad'; }
+    busy.delete(inst.id);
+    app.emitStatus(); render(); setCache(Object.fromEntries(Object.entries(cache).map(([k, v]) => [k, { ts: v.ts, data: v.data, error: v.error, kind: v.kind }])));
+  }
+  async function refreshAll() { await Promise.all(eligible().map(i => refresh(i, true))); }
+  async function pingLinks() {
+    for (const i of links()) { if (!i.url || app.state.settings.demo) { app.status[i.id] = app.state.settings.demo ? 'ok' : undefined; continue; } if (await hasAccess(i.url)) { app.status[i.id] = (await ping(i)) ? 'ok' : 'bad'; } }
+    app.emitStatus();
+  }
+  function schedule() {
+    timers.forEach(clearInterval); timers = [];
+    for (const i of eligible()) timers.push(setInterval(() => { if (!document.hidden && !editing) refresh(i); }, i.refresh * 1000));
+  }
+  const ctx = () => ({ settings: app.state.settings, cache, layout: editing ? draft : stored(), editing, hideLabel: curDash() ? 'Remove from this dashboard' : 'Hide', demo: app.state.settings.demo,
+    busy, refresh: insts => Promise.all(insts.filter(i => !busy.has(i.id)).map(i => refresh(i, 'manual'))),
+    setSetting: async (k, v) => { app.state.settings[k] = v; await saveState(app.state); render(); },
+    act: async (inst, id, a, confirmText, wid) => {
+      if (confirmText && !confirm(confirmText)) return false;
+      const note = (text, bad) => { cache[inst.id] = { ...cache[inst.id], notice: { text, bad, wid } }; render(); setTimeout(() => { if (cache[inst.id]?.notice?.text === text) { delete cache[inst.id].notice; render(); } }, 5000); };
+      try {
+        const msg = app.state.settings.demo ? 'Demo mode: no request was sent' : await (await import('../lib/api.js')).act(inst, id, a);
+        note(msg || 'Done'); if (!app.state.settings.demo) setTimeout(() => refresh(inst), 1200);
+      } catch (e) { note(e.message || 'Action failed', true); }
+      return true;
+    },
+    setSize: (id, s) => { draft = L.setSize(draft, id, s); render(); }, hide: id => { draft = curDash() ? L.remove(draft, id) : L.hide(draft, id); render(); } });
+
+  function toolbar() {
+    const t = h('div', { class: 'toolbar' + (editing ? ' editing' : '') });
+    const d = curDash();
+    if (editing) t.append(...[h('b', {}, d ? `Editing ${d.name}` : 'Editing All'), h('span', { class: 'grow sm' }, d ? 'Drag to reorder · S, M, L to resize · the cross removes a widget from this dashboard only' : 'Drag to reorder · S, M, L to resize · eye to hide'),
+      d ? h('button', { class: 'btn', onclick: async () => { const n = (prompt('Rename dashboard', d.name) || '').trim().slice(0, 30); if (n) { d.name = n; await saveState(app.state); render(); } } }, 'Rename') : null,
+      d ? h('button', { class: 'btn danger', onclick: async () => { if (!confirm(`Delete the ${d.name} dashboard? Your services and widgets are not affected.`)) return; app.state.dashboards = allDashes().filter(x => x.id !== d.id); app.state.settings.lastDash = 'all'; editing = false; draft = null; await saveState(app.state); render(); } }, 'Delete dashboard') : null,
+      h('button', { class: 'btn', onclick: () => { draft = d ? dashLayout({ order: draft.order }, app.instances()) : norm(L.emptyLayout()); render(); } }, 'Reset layout'),
+      h('button', { class: 'btn', onclick: () => { editing = false; draft = null; render(); } }, 'Cancel'),
+      h('button', { class: 'btn primary', onclick: async () => { if (d) d.layout = draft; else app.state.layout = draft; editing = false; draft = null; await saveState(app.state); render(); } }, 'Done')].filter(Boolean));
+    else {
+      const last = Math.max(0, ...Object.values(cache).map(c => c.ts || 0));
+      t.append(h('button', { class: 'btn', onclick: refreshAll }, 'Refresh all'), h('button', { class: 'btn', onclick: () => { editing = true; draft = norm(stored()); render(); } }, 'Edit layout'),
+        h('span', { class: 'grow' }), h('span', { class: 'sm muted' }, last ? 'Updated ' + ago(last) : ''));
+    }
+    return t;
+  }
+  function wireDnD(grid) {
+    let dragId = null;
+    grid.addEventListener('dragstart', e => { const w = e.target.closest('.w'); if (!w || !e.target.closest('.grip')) { e.preventDefault(); return; } dragId = w.dataset.id; w.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+    grid.addEventListener('dragover', e => { if (!dragId) return; e.preventDefault(); grid.querySelectorAll('.over').forEach(x => x.classList.remove('over')); e.target.closest('.w')?.classList.add('over'); });
+    grid.addEventListener('drop', e => { if (!dragId) return; e.preventDefault(); const t = e.target.closest('.w'); if (t && t.dataset.id !== dragId) { draft = L.move(draft, dragId, t.dataset.id); } dragId = null; render(); });
+    grid.addEventListener('dragend', () => { dragId = null; grid.querySelectorAll('.dragging,.over').forEach(x => x.classList.remove('dragging', 'over')); });
+  }
+  function render() {
+    const lay = editing ? draft : norm(stored());
+    const frag = [];
+    app.setToolbar(toolbar());
+    if (!app.instances().length) { root.replaceChildren(firstRun()); return; }
+    const c = ctx(); c.layout = lay;
+    const grid = h('div', { class: 'grid' + (editing ? ' editing-grid' : '') });
+    for (const id of L.visible(lay)) { const it = items().find(i => i.id === id); if (it) grid.append(it.combined ? combinedEl(it.insts, c, it.id) : it.link ? linkEl(it.inst, c, it.id) : widgetEl(it.inst, c, it.view, it.id)); }
+    if (editing) wireDnD(grid);
+    const dsh = curDash();
+    if (dsh && !L.visible(lay).length) frag.push(h('div', { class: 'foot-note', style: { margin: '8px 0 16px' } }, editing ? 'Nothing here yet. Add widgets from the list below.' : 'This dashboard is empty. Use Edit layout to add widgets.'));
+    frag.push(grid);
+    if (editing && dsh) frag.push(addTray(lay, dsh));
+    else if (editing && lay.hidden.length) frag.push(h('section', { class: 'tray' }, h('h3', { class: 'lt', style: { margin: 0 } }, 'Hidden widgets'), h('div', { class: 'chips' }, lay.hidden.map(id => { const it = items().find(x => x.id === id); return it && h('button', { class: 'btn sm', onclick: () => { draft = L.show(draft, id); render(); } }, '+ ' + itemTitle(it.inst, it.view, label(it.inst))); }))));
+    const lk = links();
+    if (lk.length && !editing && !dsh) frag.push(h('div', { class: 'tiles' }, lk.map(i => h('a', { class: 'tile', href: openUrl(i) || '#', target: app.state.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, icon(i, app.state.settings.iconStyle, 24), h('span', {}, label(i))))));
+    root.replaceChildren(...frag); sync();
+  }
+  function addTray(lay, d) {
+    const missing = items().filter(i => !lay.order.includes(i.id)), dz = defaultSizes(app.instances());
+    if (!missing.length) return h('section', { class: 'tray' }, h('div', { class: 'foot-note' }, 'Every available widget is already on this dashboard.'));
+    const by = new Map(); for (const it of missing) { const k = it.combined ? 'combined' : it.inst.id; by.set(k, [...(by.get(k) || []), it]); }
+    const addOne = it => { draft = L.add(draft, it.id, dz[it.id]); };
+    return h('section', { class: 'tray' }, h('h3', { class: 'lt', style: { margin: 0 } }, 'Add widget to ' + d.name),
+      [...by.values()].map(list => h('div', { class: 'chips' }, list.map(it => h('button', { class: 'btn sm', onclick: () => { addOne(it); render(); } }, '+ ' + itemTitle(it.inst, it.view, label(it.inst)))),
+        list.length > 1 ? h('button', { class: 'btn sm primary', title: 'Add every widget for ' + label(list[0].inst), onclick: () => { list.forEach(addOne); render(); } }, 'Add all ' + label(list[0].inst)) : null)));
+  }
+  function firstRun() {
+    return h('div', { class: 'empty' }, h('img', { src: appIconSrc(128), 'data-appicon': 128, width: 64, height: 64, alt: '' }), h('h2', {}, 'Welcome to Labhub'),
+      h('p', { class: 'muted' }, 'Add your first service to get widgets and links, or look around with sample data first. Nothing leaves your browser except requests to your own servers.'),
+      h('div', { class: 'btnrow' }, h('button', { class: 'btn primary', onclick: () => app.go('#/settings/new') }, 'Add a service'), h('button', { class: 'btn', onclick: async () => { app.state.settings.demo = true; await saveState(app.state); app.rebuild(); } }, 'Try demo mode')));
+  }
+  return {
+    el: root, title: 'Dashboard',
+    async mount() {
+      keyh = e => { if (e.altKey || e.ctrlKey || e.metaKey || editing || /input|textarea|select/i.test(document.activeElement?.tagName)) return; const n = Number(e.key); if (n >= 1 && n <= Math.min(9, dashes().length + 1)) switchTo(n === 1 ? 'all' : dashes()[n - 2].id); };
+      window.addEventListener('keydown', keyh);
+      visH = () => { if (!document.hidden && !editing) for (const i of eligible()) if (isStale(cache[i.id], i)) refresh(i); };
+      document.addEventListener('visibilitychange', visH);
+      cache = await getCache(); if (app.state.settings.demo) cache = {}; render(); if (app.pendingNew) { app.pendingNew = false; newDashboard(); } schedule(); await refreshAll(); pingLinks();
+    },
+    unmount() { timers.forEach(clearInterval); if (keyh) window.removeEventListener('keydown', keyh); if (visH) document.removeEventListener('visibilitychange', visH); },
+    refreshAll, switchTo, newDashboard
+  };
+}

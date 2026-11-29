@@ -1,0 +1,50 @@
+{
+  "sonarr": {
+    "file": "sonarr.svg",
+    "source": "dashboard-icons"
+  },
+  "radarr": {
+    "file": "radarr.svg",
+    "source": "dashboard-icons"
+  },
+  "prowlarr": {
+    "file": "prowlarr.svg",
+    "source": "dashboard-icons"
+  },
+  "seerr": {
+    "file": "seerr.svg",
+    "source": "dashboard-icons"
+  },
+  "nzbget": {
+    "file": "nzbget.svg",
+    "source": "dashboard-icons"
+  },
+  "plex": {
+    "file": "plex.svg",
+    "source": "dashboard-icons"
+  },
+  "kavita": {
+    "file": "kavita.svg",
+    "source": "dashboard-icons"
+  },
+  "audiobookshelf": {
+    "file": "audiobookshelf.svg",
+    "source": "dashboard-icons"
+  },
+  "dockhand": {
+    "file": "dockhand.png",
+    "source": "dashboard-icons"
+  },
+  "grimmory": {
+    "file": "grimmory.svg",
+    "source": "selfh.st"
+  },
+  "home-assistant": {
+    "file": "home-assistant.svg",
+    "source": "dashboard-icons"
+  },
+  "sabnzbd": {
+    "file": "sabnzbd.svg",
+    "source": "dashboard-icons"
+  }
+}

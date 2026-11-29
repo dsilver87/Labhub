@@ -1,0 +1,258 @@
+import { describe, it, expect } from 'vitest';
+import { newInstance, sanitiseInstance, sanitiseDashboards, reconcile, popupOrdered, orderedServices, MAX_DASHBOARDS } from '../js/lib/store.js';
+import { jumpItems, filterJump } from '../js/lib/jump.js';
+import { allLayout, dashLayout, extraIds, dashboardList } from '../js/lib/views.js';
+import { buildBackup, applyBackup } from '../js/lib/backup.js';
+import { DEFAULT_SETTINGS } from '../js/lib/store.js';
+const s = newInstance('sonarr', { id: 's', views: ['upcoming', 'queue', 'stats'] }), r = newInstance('radarr', { id: 'r' }), n = newInstance('nzbget', { id: 'n', widget: false, views: ['queue', 'stats'] });
+describe('dashboards', () => {
+  it('one widget per service lands on All, every other widget a service offers waits hidden', () => {
+    const extra = ['s#upcoming', 's#queue', 's#stats', 'combined#upcoming', 'r#upcoming', 'r#queue', 'r#stats', 'n#stats'];
+    expect(extraIds([s, r, n])).toEqual(extra);
+    const l = allLayout(null, [s, r, n]);
+    expect(l.order).toEqual(['s', 's#upcoming', 's#queue', 's#stats', 'combined#upcoming', 'r', 'r#upcoming', 'r#queue', 'r#stats', 'n#queue', 'n#stats']);
+    expect(l.hidden).toEqual(extra);
+  });
+  it('an existing All layout is left alone when focused widgets already exist in it', () => {
+    const old = { order: ['s', 's#queue', 'r'], hidden: [], sizes: {} };
+    const l = allLayout(old, [newInstance('sonarr', { id: 's' }), r]);
+    expect(l.hidden).toContain('s#stats'); expect(l.hidden).not.toContain('s#queue'); expect(L(l).slice(0, 2)).toEqual(['s', 's#queue']);
+  });
+  it('hidden on All stays hidden when the layout is brought up to date', () => {
+    let l = allLayout(null, [r]); l = { ...l, hidden: ['r'] };
+    l = allLayout(l, [r, newInstance('plex', { id: 'p' })]);
+    expect(l.hidden).toContain('r'); expect(l.hidden).toContain('p#stats');
+  });
+  it('custom dashboards hold only what was added and drop removed services', () => {
+    const d = sanitiseDashboards([{ id: 'd1', name: '  Media  ', layout: { order: ['s#queue', 'gone', 'r'], sizes: { r: 'L' } } }], [s, r]);
+    expect(d).toEqual([{ id: 'd1', name: 'Media', layout: { order: ['s#queue', 'r'], hidden: [], sizes: { 's#queue': 'M', r: 'L' } } }]);
+    expect(dashLayout(d[0].layout, [r]).order).toEqual(['r']);
+  });
+  it('sanitise: rejects reserved/duplicate ids, caps count, defaults names', () => {
+    const list = [{ id: 'all', name: 'x' }, { id: 'a', name: 'A' }, { id: 'a', name: 'dup' }, { id: 'b', name: '   ' }, { name: 'noid' }, null];
+    expect(sanitiseDashboards(list, [r]).map(d => [d.id, d.name])).toEqual([['a', 'A'], ['b', 'Dashboard']]);
+    expect(sanitiseDashboards(Array.from({ length: 30 }, (_, i) => ({ id: 'd' + i, name: 'n' })), [r]).length).toBe(MAX_DASHBOARDS);
+    expect(sanitiseDashboards('nope', [r])).toEqual([]);
+  });
+  it('with no services (demo mode) custom dashboards keep their membership', () => {
+    expect(sanitiseDashboards([{ id: 'a', name: 'A', layout: { order: ['x'], sizes: { x: 'S' } } }], [])[0].layout.order).toEqual(['x']);
+  });
+  it('reconcile migrates a pre-0.7 state: layout stays, dashboards default empty', () => {
+    const st = reconcile({ instances: [r], layout: { order: ['r'], hidden: [], sizes: { r: 'L' } } });
+    expect(st.layout.sizes.r).toBe('L'); expect(st.dashboards).toEqual([]);
+  });
+  it('backup round-trips dashboards; old backups import with none; merge replaces by id', async () => {
+    const st = reconcile({ settings: { ...DEFAULT_SETTINGS }, instances: [s, r], layout: null, dashboards: [{ id: 'd1', name: 'Media', layout: { order: ['s#queue'] } }] });
+    const b = await buildBackup(st);
+    expect(b.dashboards[0].name).toBe('Media');
+    const rep = await applyBackup({ settings: {}, instances: [], layout: {}, dashboards: [] }, b, { mode: 'replace' });
+    expect(rep.dashboards.map(d => d.id)).toEqual(['d1']); expect(rep.dashboards[0].layout.order).toEqual(['s#queue']);
+    const old = { ...b }; delete old.dashboards;
+    expect((await applyBackup(st, old, { mode: 'merge' })).dashboards.map(d => d.id)).toEqual(['d1']);
+    expect((await applyBackup(st, old, { mode: 'replace' })).dashboards).toEqual([]);
+    const m = await applyBackup(st, { ...b, dashboards: [{ id: 'd1', name: 'Renamed', layout: { order: [] } }, { id: 'd2', name: 'Infra', layout: { order: [] } }] }, { mode: 'merge' });
+    expect(m.dashboards.map(d => d.name)).toEqual(['Renamed', 'Infra']);
+  });
+});
+describe('popup dashboard list', () => {
+  it('lists All first with counts, then custom dashboards', () => {
+    const st = reconcile({ instances: [s, r], layout: null, dashboards: [{ id: 'm', name: 'Media', layout: { order: ['s#queue', 'r'] } }, { id: 'i', name: 'Infra', layout: { order: [] } }] });
+    expect(dashboardList(st, [s, r])).toEqual([{ id: 'all', name: 'All', count: 2 }, { id: 'm', name: 'Media', count: 2 }, { id: 'i', name: 'Infra', count: 0 }]);
+    expect(dashboardList({ layout: null }, [r]).map(x => x.id)).toEqual(['all']);
+  });
+});
+describe('popup order and visibility', () => {
+  it('services show in the popup by default; the flag survives sanitise', () => {
+    expect(newInstance('plex').popup).toBe(true); expect(sanitiseInstance({ type: 'plex' }).popup).toBe(true); expect(sanitiseInstance({ type: 'plex', popup: false }).popup).toBe(false);
+  });
+  it('popupOrdered follows the saved order, unknown ids go last in their normal order', () => {
+    expect(popupOrdered([s, r, n], ['n', 's']).map(i => i.id)).toEqual(['n', 's', 'r']);
+    expect(popupOrdered([s, r, n], []).map(i => i.id)).toEqual(['s', 'r', 'n']);
+  });
+  it('reconcile drops deleted ids and appends new services', () => {
+    expect(reconcile({ instances: [s, r], layout: null, popupOrder: ['gone', 'r'] }).popupOrder).toEqual(['r', 's']);
+    expect(reconcile({ instances: [s], layout: null }).popupOrder).toEqual(['s']);
+  });
+  it('backup round-trips the order, and merge keeps the current one', async () => {
+    const st = reconcile({ settings: { ...DEFAULT_SETTINGS }, instances: [s, r], layout: null, popupOrder: ['r', 's'] });
+    const b = await buildBackup(st); expect(b.popupOrder).toEqual(['r', 's']);
+    expect((await applyBackup({ settings: {}, instances: [], layout: {} }, b, { mode: 'replace' })).popupOrder).toEqual(['r', 's']);
+    expect((await applyBackup(st, { ...b, popupOrder: ['s', 'r'] }, { mode: 'merge' })).popupOrder).toEqual(['r', 's']);
+    const old = { ...b }; delete old.popupOrder; expect((await applyBackup({ settings: {}, instances: [], layout: {} }, old, { mode: 'replace' })).popupOrder).toEqual(['s', 'r']);
+  });
+});
+describe('jump box', () => {
+  const g = newInstance('grimmory', { id: 'g', name: 'Books', url: 'http://g:3000', extUrl: 'https://books.example.com' }), p = newInstance('plex', { id: 'p', url: '' });
+  const st = reconcile({ instances: [s, r, g, p], layout: null, dashboards: [{ id: 'm', name: 'Media', layout: { order: ['s'] } }] });
+  const items = jumpItems(st, st.instances);
+  it('lists dashboards, services, pages and service settings', () => {
+    expect(items.filter(i => i.sec === 'Dashboard').map(i => [i.name, i.target.hash])).toEqual([['All', '#/d/all'], ['Media', '#/d/m']]);
+    expect(items.find(i => i.name === 'Books').target).toEqual({ url: 'https://books.example.com' }); expect(items.find(i => i.name === 'Books').desc).toBe('books.example.com');
+    expect(items.find(i => i.name === 'Plex').target.hash).toBe('#/settings/p');
+    expect(items.filter(i => i.sec === 'Page').length).toBe(6); expect(items.filter(i => i.sec === 'Settings').length).toBe(4);
+  });
+  it('demo services have no settings entries', () => expect(jumpItems({ instances: [], layout: null }, [s]).some(i => i.sec === 'Settings')).toBe(false));
+  it('filters by words in any order, across section and name', () => {
+    expect(filterJump(items, 'me').map(i => i.name)).toContain('Media'); expect(filterJump(items, 'settings books').map(i => i.name)).toEqual(['Books settings']);
+    expect(filterJump(items, 'zzz')).toEqual([]); expect(filterJump(items, '  ')).toBe(items);
+  });
+});
+const L = l => l.order;
+
+import { widgetItems, extraIds, itemTitle, layoutIds } from '../js/lib/views.js';
+import { mergeUpcoming } from '../js/ui/widgets.js';
+describe('combined upcoming', () => {
+  const sn = { id: 's1', type: 'sonarr', name: 'Sonarr', url: 'http://s', widget: false, views: ['combined'] };
+  const ra = { id: 'r1', type: 'radarr', name: 'Radarr', url: 'http://r', widget: true, views: ['combined', 'queue'] };
+  it('emits one merged item and no per-instance combined items', () => {
+    const it = widgetItems([sn, ra]);
+    expect(it.filter(i => i.combined)).toHaveLength(1);
+    expect(it.find(i => i.combined).insts.map(i => i.id)).toEqual(['s1', 'r1']);
+    expect(layoutIds([sn, ra])).toContain('combined#upcoming');
+    expect(it.filter(i => i.view === 'combined')).toHaveLength(1);
+  });
+  it('is an extra widget (hidden on All) with a fixed title', () => {
+    expect(extraIds([sn, ra])).toContain('combined#upcoming');
+    expect(itemTitle(sn, 'combined', 'Sonarr')).toBe('Upcoming · Sonarr + Radarr');
+  });
+  it('merges rows by date and reports per-source errors', () => {
+    const cache = { s1: { data: { upcoming: [{ id: 1, title: 'B', when: '2026-12-02T00:00:00Z' }] } }, r1: { data: { upcoming: [{ id: 2, title: 'A', when: '2026-12-01T00:00:00Z' }, { id: 3, title: 'Z' }] }, error: 'down' } };
+    const m = mergeUpcoming([sn, ra], cache);
+    expect(m.rows.map(r => r.title)).toEqual(['A', 'B', 'Z']);
+    expect(m.rows[0].kind).toBe('radarr');
+    expect(m.errors).toHaveLength(1);
+  });
+});
+
+import { filterUpcoming } from '../js/ui/widgets.js';
+describe('upcoming filters', () => {
+  const now = Date.parse('2026-12-01T00:00:00Z'), d = n => new Date(now + n * 864e5).toISOString();
+  const rows = [{ kind: 'sonarr', when: d(1) }, { kind: 'radarr', when: d(10) }, { kind: 'radarr', when: d(25) }, { kind: 'sonarr' }];
+  it('filters by kind', () => expect(filterUpcoming(rows, 'radarr', 0, now)).toHaveLength(2));
+  it('filters by days ahead and keeps undated rows', () => { expect(filterUpcoming(rows, 'both', 7, now)).toHaveLength(2); expect(filterUpcoming(rows, 'both', 14, now)).toHaveLength(3); });
+  it('0 days means everything', () => expect(filterUpcoming(rows, 'both', 0, now)).toHaveLength(4));
+});
+
+import { setPreset, isPresetShown, presetLayout, PRESETS } from '../js/lib/presets.js';
+describe('preset dashboards', () => {
+  const mkI = (id, type, extra = {}) => ({ ...newInstance(type), id, name: id, url: 'http://x', widget: true, views: [], ...extra });
+  const base = () => ({ instances: [mkI('s', 'sonarr'), mkI('r', 'radarr'), mkI('p', 'proxmox'), mkI('h', 'home-assistant')], dashboards: [] });
+  it('Show fills Media with matching services and the combined widget', () => {
+    const st = base(), r = setPreset(st, 'media', true);
+    expect(r.dashboards).toHaveLength(1); expect(r.dashboards[0].preset).toBe('media');
+    expect(r.dashboards[0].layout.order).toEqual(['combined#upcoming', 's#stats', 'r#stats', 's#queue', 'r#queue']);
+    expect(r.dashboards[0].layout.sizes['combined#upcoming']).toBe('L');
+    expect(r.dashboards[0].layout.order).not.toContain('p');
+    expect(r.instances.find(i => i.id === 's').views).toEqual(expect.arrayContaining(['combined', 'stats', 'queue']));
+    expect(st.dashboards).toHaveLength(0);
+  });
+  it('Infrastructure only takes infrastructure services', () => {
+    const r = setPreset(base(), 'infra', true);
+    expect(r.dashboards[0].layout.order.sort()).toEqual(['h', 'p']);
+  });
+  it('Hide keeps the layout and Show restores it', () => {
+    let st = base(); let r = setPreset(st, 'infra', true); st = { ...st, ...r };
+    r = setPreset(st, 'infra', false); expect(r.dashboards[0].hidden).toBe(true); st = { ...st, ...r };
+    expect(isPresetShown(st.dashboards, 'infra')).toBe(false);
+    r = setPreset(st, 'infra', true); expect(r.dashboards).toHaveLength(1); expect(isPresetShown(r.dashboards, 'infra')).toBe(true);
+  });
+  it('hidden dashboards leave the tab list, and flags survive sanitising', () => {
+    const st = base(); st.dashboards = setPreset(st, 'infra', false).dashboards;
+    const r = setPreset(st, 'infra', true); const hid = setPreset({ ...st, dashboards: r.dashboards }, 'infra', false).dashboards;
+    expect(dashboardList({ layout: {}, dashboards: hid }, st.instances).map(d => d.id)).toEqual(['all']);
+    const s = sanitiseDashboards(hid, st.instances); expect(s[0].hidden).toBe(true); expect(s[0].preset).toBe('infra');
+  });
+  it('refuses past the dashboard limit', () => {
+    const st = base(); st.dashboards = Array.from({ length: MAX_DASHBOARDS }, (_, i) => ({ id: 'd' + i, name: 'D' + i, layout: { order: [], hidden: [], sizes: {} } }));
+    expect(setPreset(st, 'media', true).error).toBeTruthy();
+  });
+});
+
+import { groupOf, groupServices as grp } from '../js/lib/presets.js';
+describe('sidebar groups', () => {
+  it('places known types automatically and custom by their own group', () => {
+    expect(groupOf({ type: 'sonarr', group: 'infra' })).toBe('media');
+    expect(groupOf({ type: 'proxmox' })).toBe('infra');
+    expect(groupOf({ type: 'custom', group: 'media' })).toBe('media');
+    expect(groupOf({ type: 'custom' })).toBe('other');
+    expect(grp([{ id: 'a', type: 'radarr' }, { id: 'b', type: 'custom' }]).map(g => g.key)).toEqual(['media', 'other']);
+  });
+});
+
+import { newInstance as ni } from '../js/lib/store.js';
+import { widgetItems as wi, extraIds as ex, defaultSizes as ds } from '../js/lib/views.js';
+import { presetLayout as pl, PRESETS as PS } from '../js/lib/presets.js';
+describe('link tiles and the Other preset', () => {
+  const insts = [ni('unifi', { id: 'u', url: 'http://u' }), ni('custom', { id: 'c1', name: 'Router', url: 'http://r', group: 'other' }), ni('custom', { id: 'c2', name: 'Grafana', url: 'http://g', group: 'infra' }), ni('grimmory', { id: 'g', url: 'http://b' })];
+  it('gives link-only services a small tile that is hidden on All', () => {
+    const items = wi(insts); expect(items.filter(i => i.link).map(i => i.id)).toEqual(['c1', 'c2', 'g']);
+    expect(ex(insts)).toEqual(expect.arrayContaining(['c1', 'c2', 'g'])); expect(ds(insts).c1).toBe('S');
+  });
+  it('puts link tiles on the dashboard that matches their group', () => {
+    const lay = k => pl(PS.find(p => p.key === k), insts).order;
+    expect(lay('other')).toEqual(['c1']); expect(lay('infra')).toEqual(['u', 'c2']); expect(lay('media')).toEqual(['g']);
+  });
+});
+
+import { validIcon, iconSrc, LIB_KEYS } from '../js/lib/icons.js';
+import { sanitiseInstance as si } from '../js/lib/store.js';
+describe('custom link icons', () => {
+  it('accepts bundled keys and small image data URLs only', () => {
+    expect(validIcon('lib:grafana')).toBe(true); expect(validIcon('lib:nope')).toBe(false); expect(validIcon('lib:../x')).toBe(false);
+    expect(validIcon('data:image/png;base64,AAAA')).toBe(true); expect(validIcon('data:image/svg+xml;base64,AAAA')).toBe(false); expect(validIcon('http://x/y.png')).toBe(false);
+    expect(validIcon('data:image/png;base64,' + 'A'.repeat(60001))).toBe(false);
+  });
+  it('is kept on an instance and resolved to a path', () => {
+    expect(si({ type: 'custom', icon: 'lib:grafana' }).icon).toBe('lib:grafana'); expect(si({ type: 'custom', icon: 'javascript:1' }).icon).toBe('');
+    expect(iconSrc('lib:grafana')).toBe('services/lib/grafana.svg'); expect(LIB_KEYS.length).toBeGreaterThan(40);
+  });
+
+  it('orderedServices sorts A to Z by name, or follows the custom order', () => {
+    const z = { ...s, id: 'z', name: 'zeta' }, a = { ...r, id: 'a', name: 'Alpha' }, m = { ...n, id: 'm', name: 'mid' };
+    expect(orderedServices([z, a, m], { serviceOrder: 'alpha' }).map(i => i.id)).toEqual(['a', 'm', 'z']);
+    expect(orderedServices([z, a, m], {}, ['m', 'z']).map(i => i.id)).toEqual(['a', 'm', 'z']);
+    expect(orderedServices([z, a, m], { serviceOrder: 'custom' }, ['m', 'z', 'a']).map(i => i.id)).toEqual(['m', 'z', 'a']);
+  });
+});
+
+import { sanitiseHosts, applyHosts, buildUrl, hostSuggestions } from '../js/lib/store.js';
+describe('saved hosts', () => {
+  it('sanitises: strips scheme, port and path, drops invalid, names default to the address', () => {
+    const h = sanitiseHosts([{ id: 'a', name: ' Docker VM ', address: 'http://192.168.1.20:8080/x' }, { id: 'b', address: 'nas.local' }, { id: 'c', address: 'bad host!' }, null, { id: 'a', address: 'dup' }]);
+    expect(h).toEqual([{ id: 'a', name: 'Docker VM', address: '192.168.1.20' }, { id: 'b', name: 'nas.local', address: 'nas.local' }]);
+  });
+  it('builds URLs, and services follow their host when it changes', () => {
+    expect(buildUrl({ address: '10.0.0.5' }, 'https', '8443')).toBe('https://10.0.0.5:8443'); expect(buildUrl({ address: 'x' }, 'bogus', '')).toBe('http://x');
+    const a = newInstance('sonarr', { id: 'a', hostId: 'h1', port: '8989' }), b = newInstance('plex', { id: 'b', url: 'http://other:1' });
+    const st = { settings: { hosts: [{ id: 'h1', name: 'VM', address: '192.168.1.20' }] }, instances: [a, b] };
+    applyHosts(st); expect(a.url).toBe('http://192.168.1.20:8989'); expect(b.url).toBe('http://other:1');
+    st.settings.hosts[0].address = '192.168.1.30'; applyHosts(st); expect(a.url).toBe('http://192.168.1.30:8989');
+    st.settings.hosts = []; applyHosts(st); expect(a.hostId).toBe(''); expect(a.url).toBe('http://192.168.1.30:8989');
+  });
+  it('suggests addresses already in use by services without a saved host', () => {
+    const a = newInstance('sonarr', { id: 'a', url: 'http://192.168.1.20:8989' }), b = newInstance('radarr', { id: 'b', url: 'http://192.168.1.20:7878' }), c = newInstance('plex', { id: 'c', url: 'http://192.168.1.5:32400' }), d = newInstance('nzbget', { id: 'd', url: 'http://known:1' });
+    const sg = hostSuggestions([a, b, c, d], [{ id: 'k', name: 'K', address: 'known' }]);
+    expect(sg.map(x => [x.address, x.instances.map(i => i.id)])).toEqual([['192.168.1.20', ['a', 'b']], ['192.168.1.5', ['c']]]);
+  });
+  it('instances keep their host, scheme and port through sanitising', () => {
+    const i = sanitiseInstance({ id: 'z', type: 'sonarr', url: 'http://h:1', hostId: 'h1', scheme: 'https', port: '89a89' });
+    expect([i.hostId, i.scheme, i.port]).toEqual(['h1', 'https', '8989']);
+  });
+});
+
+import { migrateHosts, reconcile, cleanPath } from '../js/lib/store.js';
+describe('hosts only', () => {
+  it('cleans paths and puts them on the URL', () => {
+    expect(cleanPath('sonarr/')).toBe('/sonarr'); expect(cleanPath(' /a b?x ')).toBe('/ab'); expect(cleanPath('/')).toBe('');
+    expect(buildUrl({ address: 'h' }, 'https', '443', 'app')).toBe('https://h:443/app');
+  });
+  it('migrates existing services to hosts once, sharing hosts by address', () => {
+    const a = newInstance('sonarr', { id: 'a', url: 'http://192.168.1.20:8989' }), b = newInstance('radarr', { id: 'b', url: 'https://192.168.1.20:7878/radarr/' }), c = newInstance('plex', { id: 'c', url: 'nonsense' });
+    const st = { settings: { hosts: [] }, instances: [a, b, c], layout: null, dashboards: [], popupOrder: [] };
+    reconcile(st);
+    expect(st.settings.hosts.map(h => h.address)).toEqual(['192.168.1.20']);
+    expect([a.hostId === b.hostId, a.port, b.scheme, b.path, b.url]).toEqual([true, '8989', 'https', '/radarr', 'https://192.168.1.20:7878/radarr']);
+    expect(c.hostId).toBe('');
+    st.settings.hosts = []; reconcile(st); expect(st.settings.hosts).toEqual([]); // not redone after the first time
+  });
+});

@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Labhub",
+  "version": "0.23.0",
+  "description": "A new-tab dashboard and popup with widgets and links for your self-hosted media and home stack.",
+  "icons": {"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},
+  "action": {"default_title":"Labhub","default_popup":"popup.html","default_icon":{"16":"icons/icon16.png","32":"icons/icon32.png"}},
+  "chrome_url_overrides": {"newtab":"app.html"},
+  "commands": {"open-dashboard": {"suggested_key": {"default": "Alt+Shift+L"}, "description": "Open Labhub"}},
+  "options_ui": {"page":"app.html#/settings","open_in_tab":true},
+  "background": {"service_worker":"js/background.js","scripts":["js/background.js"],"type":"module"},
+  "permissions": ["storage","alarms"],
+  "optional_host_permissions": ["http://*/*","https://*/*"],
+  "browser_specific_settings": {"gecko":{"id":"homelab-dashboard@example.local","strict_min_version":"128.0"}}
+}
