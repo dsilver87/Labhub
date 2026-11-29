@@ -155,6 +155,12 @@ describe('preset dashboards', () => {
     const m = setPreset(st, 'media', true).dashboards[0].layout.order; expect(m).toContain('x'); for (const id of ['q', 'n', 'b', 'w', 's#queue']) expect(m).not.toContain(id);
     expect(groupOf({ type: 'nzbget' })).toBe('media'); expect(grp(st.instances).map(g => g.key)).toEqual(['media']);
   });
+  it('the Acquire preset renames a saved 0.27.0 Downloads dashboard but keeps custom names', () => {
+    const st = { instances: [mkI('s', 'sonarr')], dashboards: [] }, d = setPreset(st, 'downloads', true).dashboards[0];
+    expect(d.name).toBe('Acquire');
+    expect(sanitiseDashboards([{ ...d, name: 'Downloads' }], st.instances)[0].name).toBe('Acquire');
+    expect(sanitiseDashboards([{ ...d, name: 'My grabs' }], st.instances)[0].name).toBe('My grabs');
+  });
   it('Infrastructure only takes infrastructure services', () => {
     const r = setPreset(base(), 'infra', true);
     expect(r.dashboards[0].layout.order.sort()).toEqual(['h', 'p']);
