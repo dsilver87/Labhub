@@ -140,11 +140,20 @@ describe('preset dashboards', () => {
   it('Show fills Media with matching services and the combined widget', () => {
     const st = base(), r = setPreset(st, 'media', true);
     expect(r.dashboards).toHaveLength(1); expect(r.dashboards[0].preset).toBe('media');
-    expect(r.dashboards[0].layout.order).toEqual(['combined#upcoming', 's#stats', 'r#stats', 's#queue', 'r#queue']);
+    expect(r.dashboards[0].layout.order).toEqual(['combined#upcoming', 's#stats', 'r#stats']);
     expect(r.dashboards[0].layout.sizes['combined#upcoming']).toBe('L');
     expect(r.dashboards[0].layout.order).not.toContain('p');
-    expect(r.instances.find(i => i.id === 's').views).toEqual(expect.arrayContaining(['combined', 'stats', 'queue']));
+    expect(r.instances.find(i => i.id === 's').views).toEqual(expect.arrayContaining(['combined', 'stats']));
     expect(st.dashboards).toHaveLength(0);
+  });
+  it('Downloads leads with Search and add, then requests, queues, downloaders and Prowlarr, and is not a sidebar group', () => {
+    const st = { instances: [mkI('s', 'sonarr'), mkI('r', 'radarr'), mkI('q', 'seerr'), mkI('n', 'nzbget'), mkI('b', 'sabnzbd'), mkI('w', 'prowlarr'), mkI('x', 'plex')], dashboards: [] }, r = setPreset(st, 'downloads', true);
+    expect(r.dashboards[0].preset).toBe('downloads');
+    expect(r.dashboards[0].layout.order).toEqual(['combined#search', 'q', 's#queue', 'r#queue', 'n', 'b', 'w']);
+    expect(r.dashboards[0].layout.sizes['combined#search']).toBe('L');
+    expect(r.instances.find(i => i.id === 's').views).toContain('queue');
+    const m = setPreset(st, 'media', true).dashboards[0].layout.order; expect(m).toContain('x'); for (const id of ['q', 'n', 'b', 'w', 's#queue']) expect(m).not.toContain(id);
+    expect(groupOf({ type: 'nzbget' })).toBe('media'); expect(grp(st.instances).map(g => g.key)).toEqual(['media']);
   });
   it('Infrastructure only takes infrastructure services', () => {
     const r = setPreset(base(), 'infra', true);
