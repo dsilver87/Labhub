@@ -168,6 +168,11 @@ describe('preset dashboards', () => {
     expect(r.layout.order).toEqual(['combined#upcoming', 's#stats', 'r#stats']); expect(r.layout.sizes['combined#upcoming']).toBe('L');
     expect(JSON.stringify(stale)).toBe(before); expect(resetPreset(st, { id: 'x', name: 'Mine' })).toBe(null);
   });
+  it('keeps ready-made dashboards in preset order with your own after them', () => {
+    const mk = (id, preset) => ({ id, name: id, ...(preset ? { preset } : {}), layout: { order: [], hidden: [], sizes: {} } });
+    const out = sanitiseDashboards([mk('mine1'), mk('p-other', 'other'), mk('p-dl', 'downloads'), mk('mine2'), mk('p-media', 'media'), mk('p-infra', 'infra')], []);
+    expect(out.map(d => d.id)).toEqual(['p-media', 'p-infra', 'p-dl', 'p-other', 'mine1', 'mine2']);
+  });
   it('Infrastructure only takes infrastructure services', () => {
     const r = setPreset(base(), 'infra', true);
     expect(r.dashboards[0].layout.order.sort()).toEqual(['h', 'p']);

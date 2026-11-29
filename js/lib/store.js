@@ -29,9 +29,10 @@ export function sanitiseInstance(x) {
 export const MAX_DASHBOARDS = 12;
 // Custom dashboards: [{id, name, layout:{order,hidden,sizes}}]. "All" is built in and keeps the main layout.
 export function sanitiseDashboards(list, instances) {
-  const seen = new Set();
+  const seen = new Set(), rank = d => (d.preset ? PRESET_KEYS.indexOf(d.preset) : PRESET_KEYS.length);
   return (Array.isArray(list) ? list : []).filter(d => d && typeof d.id === 'string' && typeof d.name === 'string' && d.id !== 'all' && !seen.has(d.id) && seen.add(d.id)).slice(0, MAX_DASHBOARDS)
-    .map(d => ({ id: d.id.slice(0, 40), name: d.preset === 'downloads' && d.name.trim() === 'Downloads' ? 'Acquire' : d.name.trim().slice(0, 30) || 'Dashboard', ...(PRESET_KEYS.includes(d.preset) ? { preset: d.preset } : {}), ...(d.hidden === true ? { hidden: true } : {}), layout: instances.length ? dashLayout(d.layout, instances) : { order: Array.isArray(d.layout?.order) ? d.layout.order.filter(x => typeof x === 'string') : [], hidden: [], sizes: d.layout?.sizes || {} } }));
+    .map(d => ({ id: d.id.slice(0, 40), name: d.preset === 'downloads' && d.name.trim() === 'Downloads' ? 'Acquire' : d.name.trim().slice(0, 30) || 'Dashboard', ...(PRESET_KEYS.includes(d.preset) ? { preset: d.preset } : {}), ...(d.hidden === true ? { hidden: true } : {}), layout: instances.length ? dashLayout(d.layout, instances) : { order: Array.isArray(d.layout?.order) ? d.layout.order.filter(x => typeof x === 'string') : [], hidden: [], sizes: d.layout?.sizes || {} } }))
+    .sort((a, b) => rank(a) - rank(b)); // ready-made dashboards in preset order, then your own in the order made (the sort is stable)
 }
 // Bring every layout in line with the current services.
 // Services in the user's popup order (ids not in the order keep their normal position at the end).

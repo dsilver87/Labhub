@@ -17,6 +17,7 @@ export const groupOf = inst => autoGroup(inst.type) || (GROUPS.some(g => g.key =
 export function groupServices(instances) {
   return GROUPS.map(g => ({ ...g, items: instances.filter(i => groupOf(i) === g.key) })).filter(g => g.items.length);
 }
+// Sidebar and popup order for ready-made dashboards: the two to look at, the one to act in, then Other.
 export const PRESET_KEYS = PRESETS.map(p => p.key);
 export const presetOf = d => PRESETS.find(p => p.key === d?.preset) || null;
 export const presetId = key => 'preset-' + key;
