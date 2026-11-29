@@ -24,7 +24,6 @@ app.setToolbar = el => { toolbarSlot?.replaceChildren(el); };
 app.emitStatus = () => drawSide();
 app.setTitle = t => { if (titleEl) titleEl.textContent = t; };
 app.switchDash = async id => { if (cur?.switchTo) { await cur.switchTo(id); return; } app.state.settings.lastDash = id; await saveState(app.state); app.go('#/'); };
-app.newDash = () => { if (cur?.newDashboard) cur.newDashboard(); else { app.pendingNew = true; app.go('#/'); } };
 app.rebuild = (full = true) => { if (full) build(); else { drawSide(); } };
 
 app.instances = () => (app.state.settings.demo && !app.state.instances.length ? DEMO_INSTANCES : app.state.instances);
@@ -35,7 +34,7 @@ function secHead(key, title, addLabel, onAdd, count) {
   const folded = isFolded(key);
   return [h('div', { class: 'sepline' }), h('div', { class: 'sec sechead' },
     h('button', { type: 'button', class: 'sectog' + (folded ? ' folded' : ''), 'aria-expanded': !folded, title: `${folded ? 'Unfold' : 'Fold'} ${title} (${count})`, onclick: async () => { const f = { ...(app.state.settings.sideFold || {}) }; f[key] = !folded; app.state.settings.sideFold = f; await saveState(app.state); drawSide(); } }, h('span', {}, title), h('span', { class: 'scount' }, folded ? String(count) : '')),
-    h('button', { type: 'button', class: 'secadd', title: addLabel, 'aria-label': addLabel, onclick: onAdd }, '+'))];
+    onAdd ? h('button', { type: 'button', class: 'secadd', title: addLabel, 'aria-label': addLabel, onclick: onAdd }, '+') : null)];
 }
 function dashRows() {
   const onDash = ['', '/'].includes(location.hash.replace('#', '')), shown = (app.state.dashboards || []).filter(d => !d.hidden);
@@ -49,9 +48,9 @@ function drawSide() {
   if (!sideList) return;
   const list = orderedServices(eff(), app.state.settings, app.state.popupOrder);
   sideList.replaceChildren(
-    ...secHead('dash', 'Dashboards', 'New dashboard', () => app.newDash(), (allShown(app.state) ? 1 : 0) + (app.state.dashboards || []).filter(d => !d.hidden).length),
+    ...secHead('dash', 'Dashboards', '', null, (allShown(app.state) ? 1 : 0) + (app.state.dashboards || []).filter(d => !d.hidden).length),
     ...dashRows(),
-    ...secHead('svc', 'Services', 'Add service or instance', () => app.go('#/settings/new'), list.length),
+    ...secHead('svc', 'Services', '', null, list.length),
     ...(isFolded('svc') ? [] : svcBlocks(list))
   );
 }
@@ -69,7 +68,7 @@ function cogMenu() {
   const seen = app.state.settings.lastSeenVersion === VERSION;
   const menu = h('div', { class: 'menu up', role: 'menu' });
   const item = (t, hash, dot) => h('button', { role: 'menuitem', class: dot ? 'update-dot' : null, onclick: () => { menu.remove(); typeof hash === 'function' ? hash() : app.go(hash); } }, t);
-  const btn = h('button', { class: 'srow at-icon' + (!seen ? ' update-dot' : ''), 'aria-haspopup': 'menu', 'aria-label': 'Settings and help', title: 'Settings and help', onclick: e => { e.stopPropagation(); if (menu.isConnected) { menu.remove(); return; } menu.replaceChildren(item('Settings', '#/settings'), item('Diagnostics', '#/diagnostics'), h('div', { class: 'sep', role: 'separator' }), item('User guide', '#/guide'), item("What's new", '#/whats-new', !seen), item('About', openAbout)); wrap.append(menu); document.addEventListener('click', () => menu.remove(), { once: true }); } }, svg('cog', 18), h('span', { class: 'lbl' }, 'Settings'));
+  const btn = h('button', { class: 'srow at-icon' + (!seen ? ' update-dot' : ''), 'aria-haspopup': 'menu', 'aria-label': 'Settings and help', title: 'Settings and help', onclick: e => { e.stopPropagation(); if (menu.isConnected) { menu.remove(); return; } menu.replaceChildren(item('Settings', '#/settings'), item('Diagnostics', '#/diagnostics'), h('div', { class: 'sep', role: 'separator' }), item('User guide', () => window.open('#/guide', '_blank', 'noopener')), item("What's new", '#/whats-new', !seen), item('About', openAbout)); wrap.append(menu); document.addEventListener('click', () => menu.remove(), { once: true }); } }, svg('cog', 18), h('span', { class: 'lbl' }, 'Settings'));
   const wrap = h('div', { class: 'cog' }, btn);
   return wrap;
 }
@@ -95,7 +94,7 @@ async function route() {
   else if (parts[0] === 'settings') { title = 'Settings'; page = h('div', { class: 'scroll' }, parts[1] ? instancePage(app, parts[1]) : generalPage(app, settingsList())); }
   else if (parts[0] === 'diagnostics') { title = 'Diagnostics'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1])); }
   else if (parts[0] === 'backup') { title = 'Backup'; page = h('div', { class: 'scroll' }, backupPage(app)); }
-  else if (parts[0] === 'guide') { title = 'User guide'; page = h('div', { class: 'scroll' }, guidePage()); }
+  else if (parts[0] === 'guide') { title = 'User guide'; page = h('div', { class: 'scroll' }, guidePage(parts[1])); }
   else if (parts[0] === 'whats-new') { title = "What's new"; page = h('div', { class: 'scroll' }, whatsNewPage()); if (s.lastSeenVersion !== VERSION) { s.lastSeenVersion = VERSION; await saveState(app.state); document.querySelectorAll('.update-dot').forEach(e => e.classList.remove('update-dot', 'at-icon')); } }
   else if (parts[0] === 'about') { location.replace('#/'); openAbout(); return; }
   else { title = 'Not found'; page = h('div', { class: 'scroll' }, h('p', {}, 'Page not found.')); }

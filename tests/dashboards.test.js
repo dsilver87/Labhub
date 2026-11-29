@@ -365,3 +365,5 @@ describe('open on', () => {
     expect(startDash(st('all', true))).toBe('m');
   });
 });
+
+describe('defaults', () => { it('opens service links in a new tab by default', () => { expect(DEFAULT_SETTINGS.openInNewTab).toBe(true); }); });

@@ -1,6 +1,6 @@
 import { h, clear, icon, svg, toggle } from './dom.js';
 import { SERVICES, TYPE_ORDER, label, hasWidget } from '../lib/services.js';
-import { newInstance, sanitiseInstance, saveState, reconcile, orderedServices, applyHosts, buildUrl, hostSuggestions, MAX_HOSTS, uid, cleanPath } from '../lib/store.js';
+import { newInstance, sanitiseInstance, saveState, reconcile, orderedServices, applyHosts, buildUrl, hostSuggestions, MAX_HOSTS, MAX_DASHBOARDS, uid, cleanPath } from '../lib/store.js';
 import * as L from '../lib/layout.js';
 import { loadInstance, requestAccess, ApiError } from '../lib/api.js';
 import { buildBackup, applyBackup, backupFileName } from '../lib/backup.js';
@@ -18,13 +18,13 @@ const msg = (cls, text) => h('div', { class: 'status ' + cls, role: 'status' }, 
 export function instancePage(app, id) {
   const isNew = id === 'new';
   const existing = app.state.instances.find(i => i.id === id);
-  if (!isNew && !existing) return h('div', { class: 'page' }, h('h2', {}, 'Service not found'));
+  if (!isNew && !existing) return h('div', { class: 'page' }, h('h2', {}, 'Service not found'), h('a', { class: 'btn', href: '#/settings' }, 'Back to Settings'));
   let inst = existing ? { ...existing } : null;
   const wrap = h('div', { class: 'page' });
   if (isNew && !inst) {
     wrap.append(h('h2', {}, 'Add a service'), h('p', { class: 'muted' }, 'Pick the type. You can add as many instances of each as you like.'),
       h('div', { class: 'tiles' }, TYPE_ORDER.map(t => h('button', { class: 'tile', style: { cursor: 'pointer', textAlign: 'left' }, onclick: () => { inst = newInstance(t, { widget: SERVICES[t].widget, url: '', port: String(SERVICES[t].port || '') }); wrap.replaceChildren(...form(true)); } }, icon({ type: t }, app.state.settings.iconStyle, 24), h('span', {}, SERVICES[t].name)))));
-    wrap.append(h('div', { class: 'btnrow', style: { marginTop: '12px' } }, h('button', { class: 'btn', type: 'button', onclick: () => app.go('#/') }, 'Cancel')));
+    wrap.append(h('div', { class: 'btnrow', style: { marginTop: '12px' } }, h('button', { class: 'btn', type: 'button', onclick: () => app.go('#/settings') }, 'Cancel')));
     return wrap;
   }
   function form(creating) {
@@ -112,11 +112,11 @@ export function instancePage(app, id) {
       const i = app.state.instances.findIndex(x => x.id === c.id);
       if (i >= 0) app.state.instances[i] = c; else app.state.instances.push(c);
       reconcile(app.state);
-      await saveState(app.state); app.rebuild(); app.go('#/');
+      await saveState(app.state); app.rebuild(); app.go('#/settings');
     } }, 'Save');
-    const btns = h('div', { class: 'btnrow' }, save, test, creating && !existing ? h('button', { class: 'btn', type: 'button', onclick: () => app.go('#/') }, 'Cancel') : null, h('button', { class: 'btn', onclick: () => app.go('#/settings/new') }, 'Add another service'),
-      !creating || app.state.instances.some(x => x.id === inst.id) ? h('button', { class: 'btn danger', onclick: async () => { if (!confirm(`Delete ${label(inst)}?`)) return; app.state.instances = app.state.instances.filter(x => x.id !== inst.id); reconcile(app.state); await saveState(app.state); app.rebuild(); app.go('#/'); } }, 'Delete') : null);
-    out.append(h('div', { class: 'card' }, h('h3', {}, creating && !existing ? 'New ' + svc.name : label(inst)), grid, status, btns),
+    const btns = h('div', { class: 'btnrow' }, save, test, creating && !existing ? h('button', { class: 'btn', type: 'button', onclick: () => app.go('#/settings') }, 'Cancel') : null, h('button', { class: 'btn', onclick: () => app.go('#/settings/new') }, 'Add another service'),
+      !creating || app.state.instances.some(x => x.id === inst.id) ? h('button', { class: 'btn danger', onclick: async () => { if (!confirm(`Delete ${label(inst)}?`)) return; app.state.instances = app.state.instances.filter(x => x.id !== inst.id); reconcile(app.state); await saveState(app.state); app.rebuild(); app.go('#/settings'); } }, 'Delete') : null);
+    out.append(h('div', { class: 'card' }, h('h3', {}, creating && !existing ? 'New ' + svc.name : label(inst)), svc.auth !== 'none' ? h('a', { class: 'sm', href: '#/guide/' + inst.type, target: '_blank', rel: 'noopener', style: { display: 'inline-block', marginBottom: '8px' } }, 'Where to find this in the guide ↗') : null, grid, status, btns),
       app.state.instances.some(x => x.id === inst.id) && SERVICES[inst.type].widget ? h('p', { class: 'sm' }, h('a', { href: '#/diagnostics/' + inst.id }, 'Run full diagnostics for this service →')) : '',
       h('p', { class: 'sm muted' }, 'HTTPS servers with self-signed certificates must be trusted by your browser first: open the URL once in a tab and accept the certificate.'));
     return [h('h2', {}, 'Settings'), out];
@@ -233,6 +233,13 @@ function dashboardsCard(app) {
   const card = h('div', { class: 'card' });
   const draw = () => {
     const others = (app.state.dashboards || []).some(d => !d.hidden), shownAll = allShown(app.state);
+    const newDashboard = async () => {
+      if ((app.state.dashboards || []).length >= MAX_DASHBOARDS) { alert(`You can have up to ${MAX_DASHBOARDS} extra dashboards.`); return; }
+      const name = (prompt('Name for the new dashboard', '') || '').trim().slice(0, 30); if (!name) return;
+      const d = { id: uid(), name, layout: { order: [], hidden: [], sizes: {} } };
+      app.state.dashboards = [...(app.state.dashboards || []), d]; reconcile(app.state); app.state.settings.lastDash = d.id; await saveState(app.state);
+      app.pendingEdit = d.id; app.rebuild(); app.go('#/');
+    };
     const bulk = async on => {
       let st = app.state;
       for (const p of PRESETS) { const r = setPreset(st, p.key, on); if (r.error) { alert(r.error); break; } st = { ...st, dashboards: r.dashboards, instances: r.instances }; }
@@ -256,7 +263,7 @@ function dashboardsCard(app) {
         if (r.error) { alert(r.error); draw(); return; }
         app.state.dashboards = r.dashboards; app.state.instances = r.instances; reconcile(app.state); await saveState(app.state); draw(); app.rebuild(false);
       }, ['Show', 'Hide'], p.name + ' dashboard')));
-    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. A ready-made dashboard has Reset to preset in its Edit layout if you want its default layout back. Add your own with the + beside Dashboards in the sidebar.'), openOn(), h('div', { class: 'list' }, allRow, ...rows));
+    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm primary', type: 'button', onclick: newDashboard }, '+ New dashboard'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. A ready-made dashboard has Reset to preset in its Edit layout if you want its default layout back. Add your own with the + beside Dashboards in the sidebar.'), openOn(), h('div', { class: 'list' }, allRow, ...rows));
   };
   draw(); return card;
 }

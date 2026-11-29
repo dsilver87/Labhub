@@ -46,8 +46,10 @@ export function linkEl(inst, ctx, wid) {
 export function widgetEl(inst, ctx0, view = null, wid = inst.id) {
   const ctx = { ...ctx0, act: (i, id, k, c) => ctx0.act(i, id, k, c, wid) };
   const st = ctx.cache[inst.id] || {}, size = ctx.layout.sizes[wid] || 'M';
-  const head = headEl(ctx, wid, size, icon(inst, ctx.settings.iconStyle, 18), itemTitle(inst, view, label(inst)),
-    h('a', { class: 'sm', href: openUrl(inst), target: ctx.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, 'Open ↗'), null, [inst]);
+  // The service name is the link to the service itself; the cog goes to its settings.
+  const ttl = itemTitle(inst, view, label(inst)), url = openUrl(inst);
+  const head = headEl(ctx, wid, size, icon(inst, ctx.settings.iconStyle, 18), url && !ctx.editing ? h('a', { class: 'tl', href: url, target: ctx.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener', title: `Open ${label(inst)}` }, ttl) : ttl,
+    ctx.editing ? null : h('a', { class: 'btn sm iconbtn', href: '#/settings/' + inst.id, 'aria-label': `Settings for ${label(inst)}`, title: 'Settings' }, svg('cog', 14)), null, [inst]);
   const body = [];
   const d = viewData(inst, view, st.data);
   if (st.error) body.push(h('div', { class: 'state bad' }, h('b', {}, st.kind === 'auth' ? 'Sign-in failed. ' : st.kind === 'timeout' ? 'Not responding. ' : 'Unavailable. '), st.error, st.data ? ' Showing last data.' : ''));

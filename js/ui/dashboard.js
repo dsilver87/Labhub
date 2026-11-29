@@ -25,14 +25,6 @@ export function createDashboard(app) {
   const stored = () => (curDash() ? curDash().layout : app.state.layout);
   async function switchTo(id) { if (editing) return; app.state.settings.lastDash = id; await saveState(app.state); render(); }
   const sync = () => { app.setTitle?.(curDash() ? curDash().name : 'Dashboard'); app.emitStatus(); };
-  async function newDashboard() {
-    if (allDashes().length >= MAX_DASHBOARDS) { alert(`You can have up to ${MAX_DASHBOARDS} extra dashboards.`); return; }
-    const name = (prompt('Name for the new dashboard', '') || '').trim().slice(0, 30);
-    if (!name) return;
-    const d = { id: uid(), name, layout: { order: [], hidden: [], sizes: {} } };
-    app.state.dashboards = [...allDashes(), d]; app.state.settings.lastDash = d.id; await saveState(app.state);
-    editing = true; draft = norm(d.layout); render();
-  }
   const links = () => app.instances().filter(i => !items().some(x => (x.insts || [x.inst]).some(y => y.id === i.id)));
 
   const busy = new Set();
@@ -137,9 +129,9 @@ export function createDashboard(app) {
       window.addEventListener('keydown', keyh);
       visH = () => { if (!document.hidden && !editing) for (const i of eligible()) if (isStale(cache[i.id], i)) refresh(i); };
       document.addEventListener('visibilitychange', visH);
-      cache = await getCache(); if (app.state.settings.demo) cache = {}; render(); if (app.pendingNew) { app.pendingNew = false; newDashboard(); } schedule(); await refreshAll(); pingLinks();
+      cache = await getCache(); if (app.state.settings.demo) cache = {}; render(); if (app.pendingEdit) { const d = allDashes().find(x => x.id === app.pendingEdit); app.pendingEdit = null; if (d) { editing = true; draft = norm(d.layout); render(); } } schedule(); await refreshAll(); pingLinks();
     },
     unmount() { timers.forEach(clearInterval); if (keyh) window.removeEventListener('keydown', keyh); if (visH) document.removeEventListener('visibilitychange', visH); },
-    refreshAll, switchTo, newDashboard
+    refreshAll, switchTo
   };
 }

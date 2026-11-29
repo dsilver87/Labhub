@@ -10,16 +10,16 @@ const p = t => h('p', {}, rich(t));
 const ul = items => h('ul', {}, items.map(i => h('li', {}, rich(i))));
 const title = t => h('h1', { class: 'dochead' }, h('img', { src: appIconSrc(48), 'data-appicon': 48, alt: '', width: 28, height: 28 }), t);
 
-export function guidePage() {
-  return h('div', { class: 'doc' }, title('Labhub: user guide'),
+export function guidePage(anchor) {
+  const doc = h('div', { class: 'doc' }, title('Labhub: user guide'),
     p('A dashboard for your self-hosted media and home stack that runs entirely in your browser. It only talks to the addresses you add.'),
     h('h2', {}, 'Getting started'),
-    ul(['Open **Settings** from the menu at the bottom of the sidebar, press the **+** beside Services in the sidebar, pick the type and enter its local URL (and an API key where needed).', 'The browser asks permission to reach that address. This is what allows widgets to load.', 'Use **Test connection**, then **Save**. The widget appears on the dashboard.', 'No services yet? Turn on **Demo mode** under General to see sample data.']),
+    ul(['Open **Settings** from the menu at the bottom of the sidebar, go to **Settings → General → Add service or instance**, pick the type and enter its local URL (and an API key where needed).', 'The browser asks permission to reach that address. This is what allows widgets to load.', 'Use **Test connection**, then **Save**. The widget appears on the dashboard.', 'No services yet? Turn on **Demo mode** under General to see sample data.']),
     h('h2', {}, 'Finding your way around'),
     p('The sidebar lists your services (a dot shows whether each is reachable, and a number shows its badge count). The cog menu at the bottom holds Settings, the User guide, What\'s new and About, and the button beside the version collapses the sidebar.'),
     ul(['**Find:** press `Ctrl K` (`⌘ K` on a Mac) or `/` on any page, and press `Alt+Shift+L` anywhere in the browser to open Labhub (change it on the browser\'s extension shortcuts page), or use the Find button at the top of the sidebar. Type part of a name, use the arrow keys and press Enter. Dashboards switch to that dashboard, services open their own page, and Settings entries open that settings page. Esc closes it.', '**Keys 1 to 9** switch between dashboards.', '**Local and external URLs:** widgets use the local URL. If you also set an external URL, links open that instead, so the same dashboard works at home and away. Widgets still need a route to the local address.']),
     h('h2', {}, 'Dashboards'),
-    ul(['The **Dashboards** list in the sidebar switches dashboards, and the **+** beside its heading adds one. Click a heading to fold or unfold its list; a folded heading shows how many items it holds. **All** is built in. Turn on the ready-made **Media**, **Acquire** (search and add, requests, queues, Prowlarr) and **Infrastructure** dashboards under Settings → General → Dashboards, or make your own.', 'A custom dashboard starts empty. In **Edit layout**, pick widgets from **Add widget**; **Add all** adds every widget for a service.', 'The same widget can be on several dashboards. Removing it from one never touches the others, and unticking it in the service\'s settings removes it everywhere.', 'All shows one widget per service by default. Extra focused widgets wait in its Hidden widgets list.', 'Rename or delete a dashboard from Edit layout; a ready-made dashboard also has **Reset to preset**, which rebuilds it from the current preset. Deleting never touches your services.']),
+    ul(['The **Dashboards** list in the sidebar switches dashboards; add your own with **+ New dashboard** in Settings → General → Dashboards. Click a heading to fold or unfold its list; a folded heading shows how many items it holds. **All** is built in. Turn on the ready-made **Media**, **Acquire** (search and add, requests, queues, Prowlarr) and **Infrastructure** dashboards under Settings → General → Dashboards, or make your own.', 'A custom dashboard starts empty. In **Edit layout**, pick widgets from **Add widget**; **Add all** adds every widget for a service.', 'The same widget can be on several dashboards. Removing it from one never touches the others, and unticking it in the service\'s settings removes it everywhere.', 'All shows one widget per service by default. Extra focused widgets wait in its Hidden widgets list.', 'Rename or delete a dashboard from Edit layout; a ready-made dashboard also has **Reset to preset**, which rebuilds it from the current preset. Deleting never touches your services.']),
     h('h2', {}, 'Widgets'),
     h('h3', {}, 'Overview and focused widgets'),
     p('Every widget a service offers, such as Overview, Queue, Upcoming or Stats, is available from **Add widget** on a dashboard, so you choose where each one goes. Each is sized, moved and hidden separately, and they all share one refresh. **Search and add** is a widget you can put on any dashboard (or open with `Ctrl K`, Search and add a title). It adds straight to Sonarr or Radarr, where you choose the root folder, quality profile, monitoring, series type, tags and whether to start a search; your last choices are remembered. Switch to Seerr to send a one-click request instead, or to Prowlarr to search your indexers for a specific release and Grab it (it goes to the download client set up in Prowlarr, not through Sonarr or Radarr). Adding needs **Controls** turned on for that service. Under **Hosts** in General settings, save machines like a Docker VM or a NAS once, then pick a host and port when adding a service.'),
@@ -33,7 +33,7 @@ export function guidePage() {
     ul(['Click **Edit layout** in the toolbar.', 'Drag the handle to reorder, use **S**, **M** or **L** to resize, and the eye button (or the cross on a custom dashboard) to hide or remove a widget.', 'Hidden widgets wait in the list at the bottom; click one to bring it back. On a custom dashboard the **Add widget** list brings widgets back.', '**Done** saves, **Cancel** discards, **Reset layout** restores the default order and sizes.']),
     h('h2', {}, 'Services'),
     h('h3', {}, 'Where to find keys'),
-    ul(Object.values(SERVICES).filter(s => s.hint).map(s => `**${s.name}:** ${s.hint}`)),
+    h('ul', {}, Object.entries(SERVICES).filter(([, s]) => s.hint).map(([k, s]) => h('li', { id: 'guide-' + k }, rich(`**${s.name}:** ${s.hint}`)))),
     h('h3', {}, 'Synology'),
     p('Create a dedicated DSM user with 2-step verification off and use it here. DSM only allows system and storage info for administrators-group users on most versions, so give it the least access that still works and a unique password. The widget logs in on each refresh and logs out again.'),
     h('h3', {}, 'Dockhand'),
@@ -52,6 +52,8 @@ export function guidePage() {
     p('Open the service address in a normal tab once and accept the certificate. The extension then reaches it. Plain `http://` addresses on your LAN work without this.'),
     h('h2', {}, 'Privacy'),
     p('Settings, keys and cached posters stay in this browser. The extension only talks to the addresses you add. Posters come from your Sonarr and Radarr servers, not from TMDB or TVDB.'));
+  if (anchor) setTimeout(() => { const t = [...doc.querySelectorAll('[id]')].find(e => e.id === 'guide-' + anchor); if (t) { t.scrollIntoView({ block: 'center' }); t.classList.add('flash'); } }, 60);
+  return doc;
 }
 
 export function whatsNewPage() {
