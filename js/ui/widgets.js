@@ -118,5 +118,5 @@ export function combinedEl(sources, ctx, wid) {
 export function searchEl(sources, ctx, wid) {
   const size = ctx.layout.sizes[wid] || 'M', ic = h('span', { class: 'icpair' }, sources.slice(0, 3).map(i => icon(i, ctx.settings.iconStyle, 18)));
   return h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': 'Search and add' }, headEl({ ...ctx, refresh: null }, wid, size, ic, 'Search and add', null, null, []),
-    ctx.editing ? h('div', { class: 'foot-note' }, 'Search and add titles through Sonarr, Radarr or Seerr.') : ctx.search.el);
+    ctx.editing ? h('div', { class: 'foot-note' }, 'Search and add titles through Sonarr, Radarr or Seerr, or search Prowlarr indexers.') : ctx.search.el);
 }

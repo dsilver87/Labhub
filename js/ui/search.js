@@ -3,32 +3,39 @@
 import { h, posterURL } from './dom.js';
 import { label } from '../lib/services.js';
 import { saveState } from '../lib/store.js';
-import { isArr, kindOf, searchArr, searchSeerr, addOptions, pickDefaults, addArr, requestSeerr, MONITOR_TV, MONITOR_MOVIE, SERIES_TYPES, MIN_AVAILABILITY } from '../lib/search.js';
+import { isArr, kindOf, searchArr, searchSeerr, searchProwlarr, grabRelease, PROWLARR_CATS, addOptions, pickDefaults, addArr, requestSeerr, MONITOR_TV, MONITOR_MOVIE, SERIES_TYPES, MIN_AVAILABILITY } from '../lib/search.js';
 import { bytes } from '../lib/format.js';
 
 export const searchEnv = app => ({ instances: () => app.instances(), settings: () => app.state.settings,
   saveDefaults: async (type, vals) => { const s = app.state.settings; s.addDefaults = { ...(s.addDefaults || {}), [type]: vals }; await saveState(app.state); },
   setVia: async v => { app.state.settings.searchVia = v; await saveState(app.state); } });
-export const canSearch = instances => instances.some(i => isArr(i) || i.type === 'seerr');
+const searchable = i => isArr(i) || i.type === 'seerr' || i.type === 'prowlarr';
+export const canSearch = instances => instances.some(searchable);
+const DEMO_REL = [['Dune.Part.Two.2024.2160p.WEB-DL', 'NZBgeek', 'usenet', 18.4e9, '2d', null], ['Dune.Part.Two.2024.1080p.BluRay.x265', 'Torrent indexer', 'torrent', 6.2e9, '9d', 412]];
 const DEMO = [['Dune: Part Two', 2024, 'movie', 'Available'], ['Dune: Prophecy', 2024, 'tv', ''], ['Dune', 2021, 'movie', '']];
 
 export function createSearch(env) {
-  let term = '', results = [], busy = false, errs = [], seq = 0, timer = null, open = null;
+  let term = '', results = [], busy = false, errs = [], seq = 0, timer = null, open = null, cat = '', proto = '';
   const optCache = new Map(), forms = new Map(), notes = new Map(), pending = new Set();
   const input = h('input', { class: 'field', type: 'search', placeholder: 'Search movies and shows', 'aria-label': 'Search movies and shows', autocomplete: 'off', spellcheck: 'false' });
   const slot = h('span', { class: 'srch-via' }), head = h('div', { class: 'srch-head' }, input, slot), list = h('div', { class: 'srch-list', 'aria-live': 'polite' });
-  const el = h('div', { class: 'srch' }, head, list);
-  const insts = () => env.instances().filter(i => isArr(i) || i.type === 'seerr');
-  const arrs = () => insts().filter(isArr), seerrs = () => insts().filter(i => i.type === 'seerr');
-  const via = () => { const v = env.settings().searchVia; return v === 'seerr' && seerrs().length ? 'seerr' : v === 'arr' && arrs().length ? 'arr' : arrs().length ? 'arr' : 'seerr'; };
-  const sources = () => (via() === 'arr' ? ['sonarr', 'radarr'].map(t => arrs().find(i => i.type === t)).filter(Boolean) : seerrs().slice(0, 1));
+  const catSel = h('select', { class: 'field', 'aria-label': 'Category', onchange: e => { cat = e.target.value; run(); } }, PROWLARR_CATS.map(([v, t]) => h('option', { value: v }, t)));
+  const protoSel = h('select', { class: 'field', 'aria-label': 'Protocol', onchange: e => { proto = e.target.value; draw(); } }, [['', 'Torrent and Usenet'], ['torrent', 'Torrent'], ['usenet', 'Usenet']].map(([v, t]) => h('option', { value: v }, t)));
+  const filt = h('div', { class: 'srch-head' }, catSel, protoSel);
+  const el = h('div', { class: 'srch' }, head, filt, list);
+  const insts = () => env.instances().filter(searchable);
+  const arrs = () => insts().filter(isArr), seerrs = () => insts().filter(i => i.type === 'seerr'), prowl = () => insts().filter(i => i.type === 'prowlarr');
+  const modes = () => [arrs().length && 'arr', seerrs().length && 'seerr', prowl().length && 'prowlarr'].filter(Boolean);
+  const via = () => { const v = env.settings().searchVia, m = modes(); return m.includes(v) ? v : m[0] || 'arr'; };
+  const sources = () => (via() === 'arr' ? ['sonarr', 'radarr'].map(t => arrs().find(i => i.type === t)).filter(Boolean) : via() === 'seerr' ? seerrs().slice(0, 1) : prowl().slice(0, 1));
 
   async function run() {
     const q = term.trim(), my = ++seq;
     if (q.length < 2) { results = []; errs = []; busy = false; draw(); return; }
     busy = true; errs = []; draw();
-    if (env.settings().demo) { results = DEMO.filter(d => d[0].toLowerCase().includes(q.toLowerCase())).map(d => ({ key: 'demo:' + d[0], via: 'demo', kind: d[2], title: d[0], year: d[1], poster: '', status: d[3], inLibrary: !!d[3], inst: insts()[0] || {} })); busy = false; draw(); return; }
-    const src = sources(), got = await Promise.allSettled(src.map(i => (via() === 'arr' ? searchArr(i, q) : searchSeerr(i, q))));
+    if (env.settings().demo) { results = via() === 'prowlarr' ? DEMO_REL.map(d => ({ key: 'demo:' + d[0], via: 'prowlarr', demo: true, title: d[0], indexer: d[1], protocol: d[2], size: d[3], age: d[4], seeders: d[5], leechers: null, guid: d[0], indexerId: 0, infoUrl: '', inst: prowl()[0] || {} }))
+      : DEMO.filter(d => d[0].toLowerCase().includes(q.toLowerCase())).map(d => ({ key: 'demo:' + d[0], via: 'demo', kind: d[2], title: d[0], year: d[1], poster: '', status: d[3], inLibrary: !!d[3], inst: insts()[0] || {} })); busy = false; draw(); return; }
+    const src = sources(), got = await Promise.allSettled(src.map(i => (via() === 'arr' ? searchArr(i, q) : via() === 'seerr' ? searchSeerr(i, q) : searchProwlarr(i, q, cat))));
     if (my !== seq) return;
     results = got.flatMap(g => (g.status === 'fulfilled' ? g.value : [])); errs = got.map((g, n) => (g.status === 'rejected' ? `${label(src[n])}: ${g.reason.message}` : null)).filter(Boolean);
     busy = false; draw();
@@ -87,7 +94,23 @@ export function createSearch(env) {
     catch (e) { notes.set(r.key, { bad: true, text: e.message }); }
     pending.delete(r.key); draw();
   }
+  async function grab(r) {
+    pending.add(r.key); draw();
+    try { notes.set(r.key, { text: r.demo || env.settings().demo ? 'Demo mode: nothing was sent' : await grabRelease(r.inst, r) }); if (!r.demo && !env.settings().demo) r.sent = true; }
+    catch (e) { notes.set(r.key, { bad: true, text: e.message }); }
+    pending.delete(r.key); draw();
+  }
+  function releaseRow(r) {
+    const n = notes.get(r.key), canAct = r.inst.controls || r.demo, tor = r.protocol === 'torrent';
+    const meta = [r.indexer, r.size ? bytes(r.size) : '', r.age, tor && r.seeders != null ? `${r.seeders} seeders` : !tor ? 'Usenet' : ''].filter(Boolean).join(' · ');
+    return h('div', { class: 'sres' }, h('div', { class: 'item' }, h('div', { class: 'poster', 'aria-hidden': 'true', style: { fontSize: '10px' } }, tor ? 'TOR' : 'NZB'),
+      h('div', { class: 'tx' }, h('div', { class: 'ti', title: r.title }, r.title), h('div', { class: 'su' }, meta)),
+      h('div', { class: 'acts' }, r.infoUrl ? h('a', { class: 'btn sm', href: r.infoUrl, target: '_blank', rel: 'noopener' }, 'Info') : null,
+        r.sent ? pill('Sent', 'ok') : h('button', { class: 'btn sm primary', type: 'button', disabled: pending.has(r.key) ? true : null, onclick: () => (canAct ? grab(r) : (notes.set(r.key, { bad: true, text: 'Turn on Controls for this service in Settings to grab releases.' }), draw())) }, 'Grab'))),
+      n ? h('div', { class: 'state ' + (n.bad ? 'bad' : 'note'), role: 'status' }, n.text) : null);
+  }
   function row(r) {
+    if (r.via === 'prowlarr') return releaseRow(r);
     const n = notes.get(r.key), canAct = r.inst.controls || r.via === 'demo';
     const right = r.via === 'arr' ? (r.inLibrary ? pill('In library', 'ok') : h('button', { class: 'btn sm primary', type: 'button', 'aria-expanded': open === r.key ? 'true' : 'false', onclick: () => (canAct ? openForm(r) : (notes.set(r.key, { bad: true, text: 'Turn on Controls for this service in Settings to add titles.' }), draw())) }, 'Add'))
       : r.status ? pill(r.status, r.status === 'Available' ? 'ok' : 'acc') : h('button', { class: 'btn sm primary', type: 'button', disabled: pending.has(r.key) ? true : null, onclick: () => (canAct ? request(r) : (notes.set(r.key, { bad: true, text: 'Turn on Controls for this service in Settings to request titles.' }), draw())) }, 'Request');
@@ -95,15 +118,16 @@ export function createSearch(env) {
       n ? h('div', { class: 'state ' + (n.bad ? 'bad' : 'note'), role: 'status' }, n.text) : null, open === r.key ? form(r) : null);
   }
   function draw() {
-    const v = via(), both = arrs().length && seerrs().length;
-    slot.replaceChildren(...[both ? h('span', { class: 'seg', role: 'group', 'aria-label': 'Add through' }, [['arr', 'Sonarr / Radarr'], ['seerr', 'Seerr']].map(([k, t]) => h('button', { type: 'button', class: k === v ? 'on' : '', 'aria-pressed': k === v ? 'true' : 'false', onclick: async () => { if (k === v) return; await env.setVia(k); results = []; open = null; if (term.trim().length > 1) run(); else draw(); } }, t))) : null].filter(Boolean));
+    const v = via(), m = modes(), shown = v === 'prowlarr' ? results.filter(r => !proto || r.protocol === proto) : results;
+    input.placeholder = v === 'prowlarr' ? 'Search indexers for releases' : 'Search movies and shows'; input.setAttribute('aria-label', input.placeholder); filt.hidden = v !== 'prowlarr';
+    slot.replaceChildren(...[m.length > 1 ? h('span', { class: 'seg', role: 'group', 'aria-label': 'Search through' }, [['arr', 'Sonarr / Radarr'], ['seerr', 'Seerr'], ['prowlarr', 'Prowlarr']].filter(x => m.includes(x[0])).map(([k, t]) => h('button', { type: 'button', class: k === v ? 'on' : '', 'aria-pressed': k === v ? 'true' : 'false', onclick: async () => { if (k === v) return; await env.setVia(k); results = []; open = null; if (term.trim().length > 1) run(); else draw(); } }, t))) : null].filter(Boolean));
     const kids = [];
-    if (!insts().length) kids.push(h('div', { class: 'foot-note' }, 'Add a Sonarr, Radarr or Seerr service to search and add titles.'));
+    if (!insts().length) kids.push(h('div', { class: 'foot-note' }, 'Add a Sonarr, Radarr, Seerr or Prowlarr service to search.'));
     else if (busy) kids.push(h('div', { class: 'state load' }, 'Searching…'));
     for (const e of errs) kids.push(h('div', { class: 'state bad' }, e));
-    if (!busy && results.length) kids.push(...results.map(row));
+    if (!busy && shown.length) kids.push(...shown.map(row));
     else if (!busy && !errs.length && term.trim().length > 1) kids.push(h('div', { class: 'foot-note' }, 'No matches.'));
-    else if (!term.trim() && insts().length) kids.push(h('div', { class: 'foot-note' }, v === 'arr' ? `Adds straight to ${sources().map(label).join(' and ')} with your choice of folder, profile and monitoring.` : 'Sends a request to Seerr using its defaults.'));
+    else if (!term.trim() && insts().length) kids.push(h('div', { class: 'foot-note' }, v === 'arr' ? `Adds straight to ${sources().map(label).join(' and ')} with your choice of folder, profile and monitoring.` : v === 'seerr' ? 'Sends a request to Seerr using its defaults.' : 'Searches your indexers for releases. Grab sends one to the download client set up in Prowlarr, not through Sonarr or Radarr.'));
     list.replaceChildren(...kids);
   }
   draw();

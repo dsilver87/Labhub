@@ -17,7 +17,7 @@ export const VIEWS = {
   dockhand: [main('environments', 'Environments'), extra0('containers', 'Containers', true), stats],
   proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats],
   audiobookshelf: [main('list', 'Continue listening'), stats], kavita: [main('list', 'Recently added'), stats],
-  prowlarr: [main('health', 'Health'), stats], 'home-assistant': [main('entities', 'Entities'), stats],
+  prowlarr: [main('health', 'Health'), stats, searchView], 'home-assistant': [main('entities', 'Entities'), stats],
   unraid: [main('disks', 'Disks'), stats], 'uptime-kuma': [main('monitors', 'Monitors'), stats], tailscale: [main('devices', 'Devices'), stats], immich: [main('libraries', 'Libraries'), stats],
   'nginx-proxy-manager': [main('hosts', 'Proxy hosts'), extra0('certificates', 'Certificates'), stats],
   unifi: [main('devices', 'Devices'), { key: 'clients', label: 'Clients', pick: d => ({ stats: d.clientStats, rows: d.extra?.[0]?.rows || [], listTitle: 'Clients' }) },

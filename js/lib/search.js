@@ -60,6 +60,32 @@ export async function addArr(inst, result, o, languageId) {
   catch (e) { throw new Error(nice(e)); }
   return inst.type === 'sonarr' ? 'Series added' : 'Movie added';
 }
+// Prowlarr: search indexers for releases and send one to Prowlarr's download client.
+export const PROWLARR_CATS = [['', 'All categories'], ['2000', 'Movies'], ['5000', 'TV'], ['3000', 'Audio'], ['7000', 'Books']];
+export function ageText(mins) {
+  const m = Number(mins); if (!Number.isFinite(m) || m < 0) return '';
+  if (m < 90) return `${Math.max(1, Math.round(m))}m`; if (m < 2880) return `${Math.round(m / 60)}h`; if (m < 86400) return `${Math.round(m / 1440)}d`; return `${(m / 525960).toFixed(1)}y`;
+}
+export function fromRelease(inst, o) {
+  if (!o || !o.guid || o.indexerId == null) return null;
+  const usenet = String(o.protocol).toLowerCase() === 'usenet', mins = o.ageMinutes ?? (o.age != null ? Number(o.age) * 1440 : NaN);
+  return { key: `${inst.id}:${o.indexerId}:${o.guid}`, via: 'prowlarr', inst, title: String(o.title || o.sortTitle || ''), indexer: String(o.indexer || ''), protocol: usenet ? 'usenet' : 'torrent',
+    size: Number(o.size) || 0, age: ageText(mins), seeders: usenet || o.seeders == null ? null : Number(o.seeders), leechers: usenet || o.leechers == null ? null : Number(o.leechers),
+    guid: String(o.guid), indexerId: Number(o.indexerId), infoUrl: /^https?:\/\//.test(o.infoUrl || '') ? o.infoUrl : '' };
+}
+// Torrents by seeders; Usenet has no seeder count, so it ranks below healthy torrents and above dead ones.
+export const sortReleases = list => [...list].sort((a, b) => (b.protocol === 'usenet' ? 1 : b.seeders || 0) - (a.protocol === 'usenet' ? 1 : a.seeders || 0));
+export async function searchProwlarr(inst, term, cat = '') {
+  const c = PROWLARR_CATS.some(x => x[0] === cat) && cat ? `&categories=${cat}` : '';
+  const r = await req(`${base(inst)}/api/v1/search?query=${encodeURIComponent(term)}&type=search&limit=100&offset=0${c}`, { headers: H(inst) });
+  return sortReleases((Array.isArray(r) ? r : []).map(o => fromRelease(inst, o)).filter(Boolean)).slice(0, 30);
+}
+export async function grabRelease(inst, rel) {
+  if (!inst.controls) throw new Error('Controls are turned off for this service');
+  try { await req(`${base(inst)}/api/v1/search`, { method: 'POST', headers: JSONH(inst), body: JSON.stringify({ guid: rel.guid, indexerId: rel.indexerId }) }); }
+  catch (e) { throw new Error(e instanceof ApiError && e.status === 400 ? 'Prowlarr refused it. Check it has a download client set up' : nice(e)); }
+  return 'Sent to the download client';
+}
 export async function requestSeerr(inst, result) {
   if (!inst.controls) throw new Error('Controls are turned off for this service');
   const body = { mediaType: result.kind, mediaId: result.tmdbId, ...(result.kind === 'tv' ? { seasons: 'all' } : {}) };

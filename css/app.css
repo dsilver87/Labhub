@@ -144,7 +144,7 @@ dialog.about{width:min(460px,94vw);max-width:none;padding:22px 24px;border-radiu
 .item .su.wrap{white-space:normal;overflow:visible;text-overflow:clip}
 .opt .ti{font-weight:600;font-size:13px}.opt .su{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4}
 
-.srch{display:grid;gap:8px}.srch-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.srch-head .field{flex:1 1 160px;min-width:0}.srch-via:empty{display:none}
+.srch{display:grid;gap:8px}.srch-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.srch-head .field{flex:1 1 160px;min-width:0}.srch-via:empty,.srch [hidden]{display:none}
 .sres{border-top:1px solid var(--border)}.sres .item{padding:6px 0}.sres .item .tx{min-width:0}
 .spill{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--bg);color:var(--muted);white-space:nowrap}.spill.ok{color:var(--ok,#2f9e6f)}.spill.acc{color:var(--accent-text)}
 .sform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:6px 0 12px}.sform .btnrow,.sform .sfc{grid-column:1/-1}

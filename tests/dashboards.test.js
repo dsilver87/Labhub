@@ -257,7 +257,7 @@ describe('hosts only', () => {
   });
 });
 
-import { fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd } from '../js/lib/search.js';
+import { fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd, fromRelease, ageText, sortReleases } from '../js/lib/search.js';
 describe('search and add', () => {
   const sonarr = { id: 's', type: 'sonarr', name: 'Sonarr' }, radarr = { id: 'r', type: 'radarr', name: 'Radarr' };
   it('shapes Sonarr and Radarr lookups, with a poster and whether it is already in the library', () => {
@@ -281,5 +281,21 @@ describe('search and add', () => {
     const raw = { title: 'Dune: Prophecy', tvdbId: 9 };
     expect(buildAdd('sonarr', raw, { profile: '7', root: '/tv', tags: [1], seriesType: 'standard', seasonFolder: true, monitor: 'firstSeason', search: true }, 2)).toMatchObject({ title: 'Dune: Prophecy', qualityProfileId: 7, rootFolderPath: '/tv', tags: [1], seriesType: 'standard', seasonFolder: true, languageProfileId: 2, addOptions: { monitor: 'firstSeason', searchForMissingEpisodes: true, searchForCutoffUnmetEpisodes: false } });
     expect(buildAdd('radarr', { title: 'Dune', tmdbId: 1 }, { profile: 4, root: '/movies', tags: [], minAvail: 'released', monitor: 'movieOnly', search: false })).toMatchObject({ minimumAvailability: 'released', addOptions: { monitor: 'movieOnly', searchForMovie: false } });
+  });
+});
+
+describe('prowlarr release search', () => {
+  const p = newInstance('prowlarr', { id: 'p' });
+  it('shapes releases and ignores ones it cannot grab', () => {
+    const t = fromRelease(p, { guid: 'g1', indexerId: 3, title: 'Dune.2021.1080p', indexer: 'Idx', protocol: 'torrent', size: 5e9, ageMinutes: 300, seeders: 40, leechers: 2, infoUrl: 'https://x/y' });
+    expect(t).toMatchObject({ key: 'p:3:g1', via: 'prowlarr', protocol: 'torrent', seeders: 40, age: '5h', infoUrl: 'https://x/y', indexerId: 3 });
+    const u = fromRelease(p, { guid: 'g2', indexerId: 1, title: 'Dune', protocol: 'usenet', seeders: 9, age: 3, infoUrl: 'javascript:alert(1)' });
+    expect(u).toMatchObject({ protocol: 'usenet', seeders: null, age: '3d', infoUrl: '' });
+    expect(fromRelease(p, { title: 'no guid' })).toBe(null);
+  });
+  it('formats age and ranks torrents by seeders with Usenet between healthy and dead ones', () => {
+    expect([ageText(5), ageText(120), ageText(5000), ageText(200000), ageText('x')]).toEqual(['5m', '2h', '3d', '0.4y', '']);
+    const mk = (guid, protocol, seeders) => fromRelease(p, { guid, indexerId: 1, protocol, seeders });
+    expect(sortReleases([mk('dead', 'torrent', 0), mk('nzb', 'usenet'), mk('big', 'torrent', 90)]).map(r => r.guid)).toEqual(['big', 'nzb', 'dead']);
   });
 });
