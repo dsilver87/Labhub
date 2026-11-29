@@ -11,17 +11,32 @@ export const isArr = inst => inst.type === 'sonarr' || inst.type === 'radarr';
 export const kindOf = inst => (inst.type === 'sonarr' ? 'tv' : 'movie');
 const MAX_RESULTS = 8;
 
+const dateOf = (d, year) => { const t = Date.parse(d); return Number.isFinite(t) ? t : (+year ? Date.parse(`${year}-01-01`) : null); };
+const ratingOf = r => { const v = r && (r.value ?? r.tmdb?.value ?? r.imdb?.value); return Number.isFinite(+v) && v !== null && +v > 0 ? +v : null; };
 export function fromLookup(inst, o) {
   const kind = kindOf(inst), p = (o.images || []).find(i => i.coverType === 'poster'), url = p?.remoteUrl || (/^https?:/.test(p?.url || '') ? p.url : '');
   const n = kind === 'tv' ? (o.seasons || []).filter(s => s.seasonNumber > 0).length : 0;
   return { key: `${inst.id}:${kind === 'tv' ? o.tvdbId : o.tmdbId}`, via: 'arr', kind, inst, title: String(o.title || ''), year: o.year || '', seasons: n,
-    poster: url || '', inLibrary: Number(o.id) > 0, raw: o };
+    poster: url || '', inLibrary: Number(o.id) > 0, date: dateOf(kind === 'tv' ? o.firstAired : o.inCinemas || o.digitalRelease || o.physicalRelease, o.year), rating: ratingOf(o.ratings), raw: o };
+}
+// How results are shown: filter by type, hide what you already have, and order them. Pure, and stable for ties.
+export const SORTS = [['relevance', 'Relevance'], ['newest', 'Newest'], ['oldest', 'Oldest'], ['name', 'Name A–Z'], ['rating', 'Rating']];
+export const KINDS = [['', 'All'], ['tv', 'TV'], ['movie', 'Films']];
+export const DEFAULT_VIEW = { kind: '', sort: 'relevance', hideLib: false };
+export const normView = v => ({ kind: KINDS.some(k => k[0] === v?.kind) ? v.kind : '', sort: SORTS.some(s => s[0] === v?.sort) ? v.sort : 'relevance', hideLib: v?.hideLib === true });
+export function arrange(list, view) {
+  const v = normView(view), have = r => r.inLibrary || r.status === 'Available';
+  const rows = list.map((r, i) => [r, i]).filter(([r]) => (!v.kind || r.kind === v.kind) && !(v.hideLib && have(r)));
+  const by = { newest: (a, b) => (b.date ?? -Infinity) - (a.date ?? -Infinity), oldest: (a, b) => (a.date ?? Infinity) - (b.date ?? Infinity), rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
+    name: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }) }[v.sort];
+  if (by) rows.sort((x, y) => by(x[0], y[0]) || x[1] - y[1]);
+  return rows.map(r => r[0]);
 }
 export const seerrStatus = s => ({ 5: 'Available', 4: 'Partly available', 3: 'Processing', 2: 'Pending' })[s] || '';
 export function fromSeerr(inst, o) {
   if (o.mediaType !== 'movie' && o.mediaType !== 'tv') return null;
   return { key: `${inst.id}:${o.mediaType}:${o.id}`, via: 'seerr', kind: o.mediaType, inst, title: String(o.title || o.name || ''), year: String(o.releaseDate || o.firstAirDate || '').slice(0, 4),
-    poster: o.posterPath ? `/imageproxy/tmdb/t/p/w185${o.posterPath}` : '', status: seerrStatus(o.mediaInfo?.status), tmdbId: o.id };
+    poster: o.posterPath ? `/imageproxy/tmdb/t/p/w185${o.posterPath}` : '', status: seerrStatus(o.mediaInfo?.status), tmdbId: o.id, date: dateOf(o.releaseDate || o.firstAirDate, ''), rating: ratingOf({ value: o.voteAverage }) };
 }
 export async function searchArr(inst, term) {
   const r = await req(`${base(inst)}/api/v3/${kindOf(inst) === 'tv' ? 'series' : 'movie'}/lookup?term=${encodeURIComponent(term)}`, { headers: H(inst) });

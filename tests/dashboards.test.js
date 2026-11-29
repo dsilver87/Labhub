@@ -284,7 +284,7 @@ describe('hosts only', () => {
   });
 });
 
-import { fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd, fromRelease, ageText, sortReleases, shapeProwlarr } from '../js/lib/search.js';
+import { fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd, arrange, normView, fromRelease, ageText, sortReleases, shapeProwlarr } from '../js/lib/search.js';
 describe('search and add', () => {
   const sonarr = { id: 's', type: 'sonarr', name: 'Sonarr' }, radarr = { id: 'r', type: 'radarr', name: 'Radarr' };
   it('shapes Sonarr and Radarr lookups, with a poster and whether it is already in the library', () => {
@@ -367,3 +367,22 @@ describe('open on', () => {
 });
 
 describe('defaults', () => { it('opens service links in a new tab by default', () => { expect(DEFAULT_SETTINGS.openInNewTab).toBe(true); }); });
+
+describe('search results view', () => {
+  const R = (title, kind, date, rating, extra = {}) => ({ title, kind, date: date ? Date.parse(date) : null, rating: rating ?? null, ...extra });
+  const list = [R('Reacher', 'tv', '2022-02-04', 8.1, { inLibrary: true }), R('Preacher', 'tv', '2016-05-22', 8.7), R('Jack Reacher', 'movie', '2012-12-21', 6.5), R('A Teacher', 'tv', null, null), R('Jack Reacher: Never Go Back', 'movie', '2016-10-21', 5.2, { status: 'Available' })];
+  const names = (v) => arrange(list, v).map(r => r.title);
+  it('keeps the original order for relevance and filters by type', () => {
+    expect(names({})).toEqual(list.map(r => r.title)); expect(names({ kind: 'movie' })).toEqual(['Jack Reacher', 'Jack Reacher: Never Go Back']); expect(names({ kind: 'tv' })).toHaveLength(3);
+  });
+  it('orders by date and rating with undated titles last, and by name', () => {
+    expect(names({ sort: 'newest' })).toEqual(['Reacher', 'Jack Reacher: Never Go Back', 'Preacher', 'Jack Reacher', 'A Teacher']);
+    expect(names({ sort: 'oldest' })).toEqual(['Jack Reacher', 'Preacher', 'Jack Reacher: Never Go Back', 'Reacher', 'A Teacher']);
+    expect(names({ sort: 'rating' })).toEqual(['Preacher', 'Reacher', 'Jack Reacher', 'Jack Reacher: Never Go Back', 'A Teacher']);
+    expect(names({ sort: 'name' })).toEqual(['A Teacher', 'Jack Reacher', 'Jack Reacher: Never Go Back', 'Preacher', 'Reacher']);
+  });
+  it('hides titles already in the library or available, and ignores junk saved settings', () => {
+    expect(names({ hideLib: true })).toEqual(['Preacher', 'Jack Reacher', 'A Teacher']);
+    expect(normView({ kind: 'x', sort: 'zzz', hideLib: 'yes' })).toEqual({ kind: '', sort: 'relevance', hideLib: false }); expect(normView(null).sort).toBe('relevance');
+  });
+});

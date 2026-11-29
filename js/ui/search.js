@@ -3,11 +3,12 @@
 import { h, posterURL } from './dom.js';
 import { label } from '../lib/services.js';
 import { saveState } from '../lib/store.js';
-import { isArr, kindOf, searchArr, searchSeerr, searchProwlarr, grabRelease, prowlarrOptions, PROWLARR_CATS, addOptions, pickDefaults, addArr, requestSeerr, MONITOR_TV, MONITOR_MOVIE, SERIES_TYPES, MIN_AVAILABILITY } from '../lib/search.js';
+import { isArr, kindOf, searchArr, searchSeerr, searchProwlarr, grabRelease, prowlarrOptions, PROWLARR_CATS, addOptions, pickDefaults, addArr, requestSeerr, MONITOR_TV, MONITOR_MOVIE, SERIES_TYPES, arrange, normView, SORTS, KINDS, MIN_AVAILABILITY } from '../lib/search.js';
 import { bytes } from '../lib/format.js';
 
 export const searchEnv = app => ({ instances: () => app.instances(), settings: () => app.state.settings,
   saveDefaults: async (type, vals) => { const s = app.state.settings; s.addDefaults = { ...(s.addDefaults || {}), [type]: vals }; await saveState(app.state); },
+  view: () => normView(app.state.settings.searchView), setView: async v => { app.state.settings.searchView = normView(v); await saveState(app.state); },
   setVia: async v => { app.state.settings.searchVia = v; await saveState(app.state); } });
 const searchable = i => isArr(i) || i.type === 'seerr' || i.type === 'prowlarr';
 export const canSearch = instances => instances.some(searchable);
@@ -35,7 +36,13 @@ export function createSearch(env) {
     if (popts) { if (!popts.cats.some(c => c[0] === cat)) cat = ''; if (!popts.indexers.some(x => String(x.id) === idxId)) idxId = ''; } fillFilters();
   }
   fillFilters();
-  const el = h('div', { class: 'srch' }, head, filt, list);
+  // How results are shown (type, order, hide what you own). Saved, so it is how you left it next time.
+  const setView = p => { const v = { ...env.view(), ...p }; env.setView?.(v); draw(); };
+  const kindSeg = h('span', { class: 'seg', role: 'group', 'aria-label': 'Show' });
+  const sortSel = h('select', { class: 'field', 'aria-label': 'Order by', onchange: e => setView({ sort: e.target.value }) }, SORTS.map(([v, t]) => h('option', { value: v }, 'Order: ' + t)));
+  const libChk = h('input', { type: 'checkbox', onchange: e => setView({ hideLib: e.target.checked }) });
+  const vrow = h('div', { class: 'srch-head' }, kindSeg, sortSel, h('label', { class: 'chk' }, libChk, 'Hide in library'));
+  const el = h('div', { class: 'srch' }, head, vrow, filt, list);
   const insts = () => env.instances().filter(searchable);
   const arrs = () => insts().filter(isArr), seerrs = () => insts().filter(i => i.type === 'seerr'), prowl = () => insts().filter(i => i.type === 'prowlarr');
   const modes = () => [arrs().length && 'arr', seerrs().length && 'seerr', prowl().length && 'prowlarr'].filter(Boolean);
@@ -63,7 +70,8 @@ export function createSearch(env) {
     return el;
   }
   const pill = (t, cls = '') => h('span', { class: 'spill ' + cls }, t);
-  const sub = r => [r.year, r.kind === 'tv' ? (r.seasons ? `Series · ${r.seasons} season${r.seasons === 1 ? '' : 's'}` : 'Series') : 'Movie'].filter(Boolean).join(' · ');
+  const sub = r => [r.year, r.kind === 'tv' && r.seasons ? `${r.seasons} season${r.seasons === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+  const chip = r => h('span', { class: 'chip tagcol kind-' + (r.kind === 'tv' ? 'sonarr' : 'radarr') }, r.kind === 'tv' ? 'TV' : 'Film');
 
   async function openForm(r) {
     open = open === r.key ? null : r.key; draw(); if (!open) return;
@@ -127,11 +135,13 @@ export function createSearch(env) {
     const n = notes.get(r.key), canAct = r.inst.controls || r.via === 'demo';
     const right = r.via === 'arr' ? (r.inLibrary ? pill('In library', 'ok') : h('button', { class: 'btn sm primary', type: 'button', 'aria-expanded': open === r.key ? 'true' : 'false', onclick: () => (canAct ? openForm(r) : (notes.set(r.key, { bad: true, text: 'Turn on Controls for this service in Settings to add titles.' }), draw())) }, 'Add'))
       : r.status ? pill(r.status, r.status === 'Available' ? 'ok' : 'acc') : h('button', { class: 'btn sm primary', type: 'button', disabled: pending.has(r.key) ? true : null, onclick: () => (canAct ? request(r) : (notes.set(r.key, { bad: true, text: 'Turn on Controls for this service in Settings to request titles.' }), draw())) }, 'Request');
-    return h('div', { class: 'sres' }, h('div', { class: 'item' }, poster(r), h('div', { class: 'tx' }, h('div', { class: 'ti', title: r.title }, r.title), h('div', { class: 'su' }, sub(r) + (r.via === 'arr' && arrs().filter(i => i.type === r.inst.type).length > 1 ? ' · ' + label(r.inst) : ''))), h('div', { class: 'acts' }, right)),
+    return h('div', { class: 'sres' }, h('div', { class: 'item' }, poster(r), h('div', { class: 'tx' }, h('div', { class: 'ti', title: r.title }, r.title), h('div', { class: 'su' }, sub(r) + (r.via === 'arr' && arrs().filter(i => i.type === r.inst.type).length > 1 ? (sub(r) ? ' · ' : '') + label(r.inst) : ''))), chip(r), h('div', { class: 'acts' }, right)),
       n ? h('div', { class: 'state ' + (n.bad ? 'bad' : 'note'), role: 'status' }, n.text) : null, open === r.key ? form(r) : null);
   }
   function draw() {
-    const v = via(), m = modes(), shown = v === 'prowlarr' ? results.filter(r => !proto || r.protocol === proto) : results;
+    const v = via(), m = modes(), vw = env.view?.() || {}, shown = v === 'prowlarr' ? results.filter(r => !proto || r.protocol === proto) : arrange(results, vw);
+    vrow.hidden = v === 'prowlarr' || !results.length; kindSeg.replaceChildren(...KINDS.map(([k, t]) => h('button', { type: 'button', class: k === (vw.kind || '') ? 'on' : '', 'aria-pressed': k === (vw.kind || ''), onclick: () => setView({ kind: k }) }, t)));
+    sortSel.value = vw.sort || 'relevance'; libChk.checked = !!vw.hideLib;
     input.placeholder = v === 'prowlarr' ? 'Search indexers for releases' : 'Search movies and shows'; input.setAttribute('aria-label', input.placeholder); filt.hidden = v !== 'prowlarr'; if (v === 'prowlarr') loadProwlarr();
     slot.replaceChildren(...[m.length > 1 ? h('span', { class: 'seg', role: 'group', 'aria-label': 'Search through' }, [['arr', 'Sonarr / Radarr'], ['seerr', 'Seerr'], ['prowlarr', 'Prowlarr']].filter(x => m.includes(x[0])).map(([k, t]) => h('button', { type: 'button', class: k === v ? 'on' : '', 'aria-pressed': k === v ? 'true' : 'false', onclick: async () => { if (k === v) return; await env.setVia(k); results = []; open = null; if (term.trim().length > 1) run(); else draw(); } }, t))) : null].filter(Boolean));
     const kids = [];
@@ -139,7 +149,7 @@ export function createSearch(env) {
     else if (busy) kids.push(h('div', { class: 'state load' }, 'Searching…'));
     for (const e of errs) kids.push(h('div', { class: 'state bad' }, e));
     if (!busy && shown.length) kids.push(...shown.map(row));
-    else if (!busy && !errs.length && term.trim().length > 1) kids.push(h('div', { class: 'foot-note' }, 'No matches.'));
+    else if (!busy && !errs.length && term.trim().length > 1) kids.push(h('div', { class: 'foot-note' }, results.length && v !== 'prowlarr' ? 'Nothing matches these filters. Change them above.' : 'No matches.'));
     else if (!term.trim() && insts().length) kids.push(h('div', { class: 'foot-note' }, v === 'arr' ? `Adds straight to ${sources().map(label).join(' and ')} with your choice of folder, profile and monitoring.` : v === 'seerr' ? 'Sends a request to Seerr using its defaults.' : 'Searches your indexers for releases. Grab sends one to the download client set up in Prowlarr, not through Sonarr or Radarr.'));
     list.replaceChildren(...kids);
   }
