@@ -3,10 +3,10 @@ import { h, svg, icon } from './dom.js';
 import { hasWidget, label, openUrl } from '../lib/services.js';
 import * as L from '../lib/layout.js';
 import { loadInstance, ping, hasAccess } from '../lib/api.js';
-import { getCache, setCache, saveState, uid, MAX_DASHBOARDS } from '../lib/store.js';
+import { getCache, setCache, saveState, uid, MAX_DASHBOARDS, reconcile } from '../lib/store.js';
 import { widgetEl, combinedEl, linkEl, searchEl } from './widgets.js';
 import { createSearch, searchEnv } from './search.js';
-import { presetOf } from '../lib/presets.js';
+import { presetOf, resetPreset } from '../lib/presets.js';
 import { ago } from '../lib/format.js';
 import { isStale } from '../lib/diag.js';
 import { widgetItems, defaultSizes, needsData, itemTitle, allLayout, dashLayout } from '../lib/views.js';
@@ -76,7 +76,11 @@ export function createDashboard(app) {
     if (editing) t.append(...[h('b', {}, d ? `Editing ${d.name}` : 'Editing All'), h('span', { class: 'grow sm' }, d ? 'Drag to reorder · S, M, L to resize · the cross removes a widget from this dashboard only' : 'Drag to reorder · S, M, L to resize · eye to hide'),
       d ? h('button', { class: 'btn', onclick: async () => { const n = (prompt('Rename dashboard', d.name) || '').trim().slice(0, 30); if (n) { d.name = n; await saveState(app.state); render(); } } }, 'Rename') : null,
       d ? h('button', { class: 'btn danger', onclick: async () => { if (!confirm(`Delete the ${d.name} dashboard? Your services and widgets are not affected.`)) return; app.state.dashboards = allDashes().filter(x => x.id !== d.id); app.state.settings.lastDash = 'all'; editing = false; draft = null; await saveState(app.state); render(); } }, 'Delete dashboard') : null,
-      h('button', { class: 'btn', onclick: () => { draft = d ? dashLayout({ order: draft.order }, app.instances()) : norm(L.emptyLayout()); render(); } }, 'Reset layout'),
+      d && presetOf(d) ? h('button', { class: 'btn', onclick: async () => {
+        if (!confirm(`Reset the ${d.name} dashboard to its ready-made layout? Your own arrangement on it will be replaced. Services are not affected.`)) return;
+        const r = resetPreset(app.state, d); app.state.instances = r.instances; d.layout = r.layout; reconcile(app.state); editing = false; draft = null; await saveState(app.state); app.rebuild(false); render(); refreshAll();
+      } }, 'Reset to preset')
+        : h('button', { class: 'btn', onclick: () => { draft = d ? dashLayout({ order: draft.order }, app.instances()) : norm(L.emptyLayout()); render(); } }, 'Reset layout'),
       h('button', { class: 'btn', onclick: () => { editing = false; draft = null; render(); } }, 'Cancel'),
       h('button', { class: 'btn primary', onclick: async () => { if (d) d.layout = draft; else app.state.layout = draft; editing = false; draft = null; await saveState(app.state); render(); } }, 'Done')].filter(Boolean));
     else {

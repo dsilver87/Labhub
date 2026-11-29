@@ -133,7 +133,7 @@ describe('upcoming filters', () => {
   it('0 days means everything', () => expect(filterUpcoming(rows, 'both', 0, now)).toHaveLength(4));
 });
 
-import { setPreset, isPresetShown, presetLayout, PRESETS } from '../js/lib/presets.js';
+import { setPreset, isPresetShown, presetLayout, PRESETS, resetPreset } from '../js/lib/presets.js';
 describe('preset dashboards', () => {
   const mkI = (id, type, extra = {}) => ({ ...newInstance(type), id, name: id, url: 'http://x', widget: true, views: [], ...extra });
   const base = () => ({ instances: [mkI('s', 'sonarr'), mkI('r', 'radarr'), mkI('p', 'proxmox'), mkI('h', 'home-assistant')], dashboards: [] });
@@ -160,6 +160,13 @@ describe('preset dashboards', () => {
     expect(d.name).toBe('Acquire');
     expect(sanitiseDashboards([{ ...d, name: 'Downloads' }], st.instances)[0].name).toBe('Acquire');
     expect(sanitiseDashboards([{ ...d, name: 'My grabs' }], st.instances)[0].name).toBe('My grabs');
+  });
+  it('Reset to preset rebuilds a stale layout from the current preset without touching the input', () => {
+    const st = { ...base(), dashboards: [] }; st.dashboards = setPreset(st, 'media', true).dashboards;
+    const stale = { ...st.dashboards[0], layout: { order: ['s#queue', 'r#queue', 'combined#upcoming'], hidden: [], sizes: {} } }, before = JSON.stringify(stale);
+    const r = resetPreset(st, stale);
+    expect(r.layout.order).toEqual(['combined#upcoming', 's#stats', 'r#stats']); expect(r.layout.sizes['combined#upcoming']).toBe('L');
+    expect(JSON.stringify(stale)).toBe(before); expect(resetPreset(st, { id: 'x', name: 'Mine' })).toBe(null);
   });
   it('Infrastructure only takes infrastructure services', () => {
     const r = setPreset(base(), 'infra', true);

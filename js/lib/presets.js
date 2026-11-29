@@ -40,6 +40,17 @@ export function presetLayout(preset, instances) {
   } else order = items.filter(it => matches(it) && (it.combined || it.link || !extra.has(it.id))).map(it => it.id);
   return dashLayout({ order, hidden: [], sizes }, instances);
 }
+// Sonarr and Radarr need their focused widgets switched on for a preset to be able to show them.
+export function withPresetViews(key, instances) {
+  const need = key === 'media' ? ['combined', 'stats'] : key === 'downloads' ? ['queue'] : null;
+  return need ? instances.map(i => (ARR.includes(i.type) && hasWidget(i)) ? { ...i, views: [...new Set([...(i.views || []), ...need])] } : i) : instances;
+}
+// Rebuild a ready-made dashboard's layout from its preset using the current services; never mutates its inputs.
+export function resetPreset(st, dash) {
+  const preset = presetOf(dash); if (!preset) return null;
+  const instances = withPresetViews(preset.key, st.instances);
+  return { instances, layout: presetLayout(preset, instances) };
+}
 // Returns { dashboards, instances, error? }; never mutates its inputs.
 export function setPreset(st, key, on) {
   const preset = PRESETS.find(p => p.key === key);
@@ -47,8 +58,7 @@ export function setPreset(st, key, on) {
   if (!preset) return { dashboards, instances };
   const cur = dashboards.find(d => d.preset === key);
   if (!on) { if (cur) cur.hidden = true; return { dashboards, instances }; }
-  const need = key === 'media' ? ['combined', 'stats'] : key === 'downloads' ? ['queue'] : null;
-  if (need) instances = instances.map(i => (ARR.includes(i.type) && hasWidget(i)) ? { ...i, views: [...new Set([...(i.views || []), ...need])] } : i);
+  instances = withPresetViews(key, instances);
   if (cur) { delete cur.hidden; return { dashboards, instances }; }
   if (dashboards.length >= MAX_DASHBOARDS_ALL) return { dashboards, instances, error: `You can have up to ${MAX_DASHBOARDS_ALL} extra dashboards. Delete one first.` };
   dashboards.push({ id: presetId(key), name: preset.name, preset: key, layout: presetLayout(preset, instances) });
