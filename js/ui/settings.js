@@ -7,7 +7,7 @@ import { buildBackup, applyBackup, backupFileName } from '../lib/backup.js';
 import { LIB_ICONS, iconSrc } from '../lib/icons.js';
 import { groupedLists } from './groups.js';
 import { PRESETS, GROUPS, autoGroup, groupOf, setPreset, isPresetShown } from '../lib/presets.js';
-import { allShown } from '../lib/views.js';
+import { allShown, dashboardList } from '../lib/views.js';
 import { applyTheme } from '../lib/theme.js';
 import { APP_ICONS, appIconKey, setAppIcon, refreshAppIcons } from '../lib/appicon.js';
 
@@ -244,6 +244,11 @@ function dashboardsCard(app) {
         if (!v && !others) { alert('Switch on another dashboard first, so there is one left to open.'); draw(); return; }
         app.state.settings.hideAll = !v; await saveState(app.state); draw(); app.rebuild(false);
       }, ['Show', 'Hide'], 'All dashboard'));
+    const openOn = () => {
+      const opts = [['last', 'Last used'], ...dashboardList(app.state, app.instances()).map(d => [d.id, d.name])], cur = opts.some(o => o[0] === app.state.settings.openOn) ? app.state.settings.openOn : 'last';
+      return h('div', { class: 'item', style: { padding: '6px 0', gap: '8px' } }, h('div', { class: 'tx' }, h('div', { class: 'ti' }, 'Open on'), h('div', { class: 'su wrap' }, 'The dashboard Labhub starts on in a new tab. If it is hidden or deleted, the first one in the sidebar is used.')),
+        h('select', { class: 'field', 'aria-label': 'Open on', style: { width: 'auto', minWidth: '140px' }, onchange: async e => { app.state.settings.openOn = e.target.value; await saveState(app.state); } }, opts.map(([v, t]) => h('option', { value: v, selected: v === cur ? true : null }, t))));
+    };
     const rows = PRESETS.map(p => h('div', { class: 'item', style: { padding: '6px 0' } }, svg(p.icon, 20),
       h('div', { class: 'tx' }, h('div', { class: 'ti' }, p.name), h('div', { class: 'su wrap' }, p.blurb)),
       toggle(isPresetShown(app.state.dashboards, p.key), async v => {
@@ -251,7 +256,7 @@ function dashboardsCard(app) {
         if (r.error) { alert(r.error); draw(); return; }
         app.state.dashboards = r.dashboards; app.state.instances = r.instances; reconcile(app.state); await saveState(app.state); draw(); app.rebuild(false);
       }, ['Show', 'Hide'], p.name + ' dashboard')));
-    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. A ready-made dashboard has Reset to preset in its Edit layout if you want its default layout back. Add your own with the + beside Dashboards in the sidebar.'), h('div', { class: 'list' }, allRow, ...rows));
+    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. A ready-made dashboard has Reset to preset in its Edit layout if you want its default layout back. Add your own with the + beside Dashboards in the sidebar.'), openOn(), h('div', { class: 'list' }, allRow, ...rows));
   };
   draw(); return card;
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { newInstance, sanitiseInstance, sanitiseDashboards, reconcile, popupOrdered, orderedServices, MAX_DASHBOARDS } from '../js/lib/store.js';
 import { jumpItems, filterJump } from '../js/lib/jump.js';
-import { allLayout, dashLayout, extraIds, dashboardList, allShown, fallbackDash } from '../js/lib/views.js';
+import { allLayout, dashLayout, extraIds, dashboardList, allShown, fallbackDash, startDash } from '../js/lib/views.js';
 import { buildBackup, applyBackup } from '../js/lib/backup.js';
 import { DEFAULT_SETTINGS } from '../js/lib/store.js';
 const s = newInstance('sonarr', { id: 's', views: ['upcoming', 'queue', 'stats'] }), r = newInstance('radarr', { id: 'r' }), n = newInstance('nzbget', { id: 'n', widget: false, views: ['queue', 'stats'] });
@@ -352,5 +352,16 @@ describe('hiding the All dashboard', () => {
     expect(dashboardList(st(false, d), []).map(x => x.id)).toEqual(['all', 'm']); expect(fallbackDash(st(false, d))).toBe('all');
     const none = [{ id: 'm', name: 'Media', hidden: true, layout: lay }];
     expect(allShown(st(true, none))).toBe(true); expect(dashboardList(st(true, none), []).map(x => x.id)).toEqual(['all']); expect(fallbackDash(st(true, []))).toBe('all');
+  });
+});
+
+describe('open on', () => {
+  const lay = { order: [], hidden: [], sizes: {} }, d = [{ id: 'm', name: 'Media', layout: lay }, { id: 'i', name: 'Infra', hidden: true, layout: lay }];
+  const st = (openOn, hideAll = false, dashboards = d) => ({ settings: { openOn, hideAll }, layout: lay, dashboards });
+  it('keeps the last used dashboard unless one is chosen, and falls back when the choice is gone', () => {
+    expect(startDash(st('last'))).toBe(null); expect(startDash(st(undefined))).toBe(null);
+    expect(startDash(st('m'))).toBe('m'); expect(startDash(st('all'))).toBe('all');
+    expect(startDash(st('i'))).toBe('all'); expect(startDash(st('i', true))).toBe('m'); expect(startDash(st('gone', true))).toBe('m');
+    expect(startDash(st('all', true))).toBe('m');
   });
 });

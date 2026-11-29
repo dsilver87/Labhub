@@ -63,5 +63,10 @@ export const dashLayout = (layout, instances) => normaliseDash(layout, layoutIds
 // All can be hidden, but never while it would leave no dashboard to open.
 export const allShown = st => !(st.settings?.hideAll && (st.dashboards || []).some(d => !d.hidden));
 export const fallbackDash = st => (allShown(st) ? 'all' : (st.dashboards || []).find(d => !d.hidden).id);
+// Which dashboard to start on: the chosen one, or the first available if it was hidden or deleted. null means keep the last one used.
+export function startDash(st) {
+  const o = st.settings?.openOn; if (!o || o === 'last') return null;
+  return (o === 'all' && allShown(st)) || (st.dashboards || []).some(d => d.id === o && !d.hidden) ? o : fallbackDash(st);
+}
 export const dashboardList = (st, instances) => [...(allShown(st) ? [{ id: 'all', name: 'All', count: visible(allLayout(st.layout, instances)).length }] : []),
   ...(st.dashboards || []).filter(d => !d.hidden).map(d => ({ id: d.id, name: d.name, preset: d.preset, count: dashLayout(d.layout, instances).order.length }))];
