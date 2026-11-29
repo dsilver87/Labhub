@@ -8,7 +8,7 @@ export const PRESETS = [
   { key: 'infra', name: 'Infrastructure', icon: 'server', blurb: 'Proxmox, Synology, Unraid, UniFi, Uptime Kuma, Tailscale, Nginx Proxy Manager, Dockhand, Home Assistant and Pi-hole.',
     types: ['proxmox', 'synology-dsm', 'unifi', 'unraid', 'uptime-kuma', 'tailscale', 'nginx-proxy-manager', 'dockhand', 'home-assistant', 'pi-hole'] },
   // Acquire (key 'downloads' is kept so saved dashboards still match) is a dashboard only: it has no service types, so it never becomes a sidebar group.
-  { key: 'downloads', name: 'Acquire', icon: 'download', blurb: 'Search and add, requests, Sonarr and Radarr queues, NZBGet and SABnzbd, and Prowlarr.', types: [] },
+  { key: 'downloads', name: 'Acquire', icon: 'searchadd', blurb: 'Search and add, requests, Sonarr and Radarr queues, NZBGet and SABnzbd, and Prowlarr.', types: [] },
   { key: 'other', name: 'Other', icon: 'grid', blurb: 'Custom links and anything not covered by Media or Infrastructure, as link tiles.', types: [] }];
 // Sidebar grouping. Known service types are placed by the preset type lists; only custom links (and any unrecognised type) carry their own `group`.
 export const GROUPS = [{ key: 'media', name: 'Media' }, { key: 'infra', name: 'Infrastructure' }, { key: 'other', name: 'Other' }];

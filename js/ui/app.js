@@ -5,6 +5,7 @@ import { VERSION } from '../lib/changelog.js';
 import { DEMO_INSTANCES } from '../lib/demo.js';
 import { createDashboard } from './dashboard.js';
 import { presetOf, groupServices } from '../lib/presets.js';
+import { allShown, fallbackDash } from '../lib/views.js';
 import { createJump, isMac } from './jump.js';
 import { applyTheme } from '../lib/theme.js';
 import { instancePage, generalPage, backupPage } from './settings.js';
@@ -38,17 +39,17 @@ function secHead(key, title, addLabel, onAdd, count) {
 }
 function dashRows() {
   const onDash = ['', '/'].includes(location.hash.replace('#', '')), shown = (app.state.dashboards || []).filter(d => !d.hidden);
-  const curId = shown.some(d => d.id === app.state.settings.lastDash) ? app.state.settings.lastDash : 'all';
+  const lastD = app.state.settings.lastDash, curId = shown.some(d => d.id === lastD) || (lastD === 'all' && allShown(app.state)) ? lastD : fallbackDash(app.state);
   const row = (id, name, glyph) => h('a', { class: 'row' + (onDash && id === curId ? ' active' : ''), href: '#/d/' + id, title: name, onclick: e => { e.preventDefault(); app.switchDash(id); } }, h('span', { class: 'dg', style: { width: '20px', display: 'inline-flex', justifyContent: 'center' } }, glyph), h('span', { class: 'nm' }, name));
   const nodeFor = d => { const p = presetOf(d); return p ? svg(p.icon, 16) : (d.name[0] || '?').toUpperCase(); };
-  const all = [row('all', 'All', '▦'), ...shown.map(d => row(d.id, d.name, nodeFor(d)))];
+  const all = [...(allShown(app.state) ? [row('all', 'All', '▦')] : []), ...shown.map(d => row(d.id, d.name, nodeFor(d)))];
   return isFolded('dash') ? all.filter(r => r.classList.contains('active')) : all;
 }
 function drawSide() {
   if (!sideList) return;
   const list = orderedServices(eff(), app.state.settings, app.state.popupOrder);
   sideList.replaceChildren(
-    ...secHead('dash', 'Dashboards', 'New dashboard', () => app.newDash(), 1 + (app.state.dashboards || []).filter(d => !d.hidden).length),
+    ...secHead('dash', 'Dashboards', 'New dashboard', () => app.newDash(), (allShown(app.state) ? 1 : 0) + (app.state.dashboards || []).filter(d => !d.hidden).length),
     ...dashRows(),
     ...secHead('svc', 'Services', 'Add service or instance', () => app.go('#/settings/new'), list.length),
     ...(isFolded('svc') ? [] : svcBlocks(list))
@@ -89,7 +90,7 @@ async function route() {
   cur?.unmount?.(); cur = null;
   const hash = location.hash.replace(/^#/, '') || '/', parts = hash.split('/').filter(Boolean), s = app.state.settings;
   toolbarSlot.replaceChildren(); let page, title;
-  if (parts[0] === 'd') { s.lastDash = (app.state.dashboards || []).some(d => d.id === parts[1] && !d.hidden) ? parts[1] : 'all'; await saveState(app.state); location.replace('#/'); return; }
+  if (parts[0] === 'd') { s.lastDash = (app.state.dashboards || []).some(d => d.id === parts[1] && !d.hidden) ? parts[1] : fallbackDash(app.state); await saveState(app.state); location.replace('#/'); return; }
   if (!parts.length) { cur = createDashboard(app); page = cur.el; title = 'Dashboard'; }
   else if (parts[0] === 'settings') { title = 'Settings'; page = h('div', { class: 'scroll' }, parts[1] ? instancePage(app, parts[1]) : generalPage(app, settingsList())); }
   else if (parts[0] === 'diagnostics') { title = 'Diagnostics'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1])); }

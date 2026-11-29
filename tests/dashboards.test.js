@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { newInstance, sanitiseInstance, sanitiseDashboards, reconcile, popupOrdered, orderedServices, MAX_DASHBOARDS } from '../js/lib/store.js';
 import { jumpItems, filterJump } from '../js/lib/jump.js';
-import { allLayout, dashLayout, extraIds, dashboardList } from '../js/lib/views.js';
+import { allLayout, dashLayout, extraIds, dashboardList, allShown, fallbackDash } from '../js/lib/views.js';
 import { buildBackup, applyBackup } from '../js/lib/backup.js';
 import { DEFAULT_SETTINGS } from '../js/lib/store.js';
 const s = newInstance('sonarr', { id: 's', views: ['upcoming', 'queue', 'stats'] }), r = newInstance('radarr', { id: 'r' }), n = newInstance('nzbget', { id: 'n', widget: false, views: ['queue', 'stats'] });
@@ -341,5 +341,16 @@ describe('prowlarr filters from indexers', () => {
   it('falls back to the standard categories when none are reported', () => {
     const o = shapeProwlarr([{ id: 1, name: 'X', enable: true, protocol: 'torrent' }]); expect(o.real).toBe(false); expect(o.cats.map(c => c[1])).toContain('Movies');
     expect(shapeProwlarr(null).indexers).toEqual([]);
+  });
+});
+
+describe('hiding the All dashboard', () => {
+  const lay = { order: [], hidden: [], sizes: {} }, st = (hideAll, dashboards) => ({ settings: { hideAll }, layout: lay, dashboards });
+  it('removes All from the list only while another dashboard is showing', () => {
+    const d = [{ id: 'm', name: 'Media', layout: lay }];
+    expect(dashboardList(st(true, d), []).map(x => x.id)).toEqual(['m']); expect(fallbackDash(st(true, d))).toBe('m');
+    expect(dashboardList(st(false, d), []).map(x => x.id)).toEqual(['all', 'm']); expect(fallbackDash(st(false, d))).toBe('all');
+    const none = [{ id: 'm', name: 'Media', hidden: true, layout: lay }];
+    expect(allShown(st(true, none))).toBe(true); expect(dashboardList(st(true, none), []).map(x => x.id)).toEqual(['all']); expect(fallbackDash(st(true, []))).toBe('all');
   });
 });

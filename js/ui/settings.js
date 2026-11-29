@@ -7,6 +7,7 @@ import { buildBackup, applyBackup, backupFileName } from '../lib/backup.js';
 import { LIB_ICONS, iconSrc } from '../lib/icons.js';
 import { groupedLists } from './groups.js';
 import { PRESETS, GROUPS, autoGroup, groupOf, setPreset, isPresetShown } from '../lib/presets.js';
+import { allShown } from '../lib/views.js';
 import { applyTheme } from '../lib/theme.js';
 import { APP_ICONS, appIconKey, setAppIcon, refreshAppIcons } from '../lib/appicon.js';
 
@@ -228,6 +229,18 @@ function hostsCard(app) {
 function dashboardsCard(app) {
   const card = h('div', { class: 'card' });
   const draw = () => {
+    const others = (app.state.dashboards || []).some(d => !d.hidden), shownAll = allShown(app.state);
+    const bulk = async on => {
+      let st = app.state;
+      for (const p of PRESETS) { const r = setPreset(st, p.key, on); if (r.error) { alert(r.error); break; } st = { ...st, dashboards: r.dashboards, instances: r.instances }; }
+      app.state.dashboards = st.dashboards; app.state.instances = st.instances; reconcile(app.state); await saveState(app.state); draw(); app.rebuild(false);
+    };
+    const allRow = h('div', { class: 'item', style: { padding: '6px 0' } }, h('span', { style: { width: '20px', display: 'inline-flex', justifyContent: 'center' }, 'aria-hidden': 'true' }, '▦'),
+      h('div', { class: 'tx' }, h('div', { class: 'ti' }, 'All'), h('div', { class: 'su wrap' }, 'One widget for each service. It stays showing while no other dashboard is, so there is always one to open.')),
+      toggle(shownAll, async v => {
+        if (!v && !others) { alert('Switch on another dashboard first, so there is one left to open.'); draw(); return; }
+        app.state.settings.hideAll = !v; await saveState(app.state); draw(); app.rebuild(false);
+      }, ['Show', 'Hide'], 'All dashboard'));
     const rows = PRESETS.map(p => h('div', { class: 'item', style: { padding: '6px 0' } }, svg(p.icon, 20),
       h('div', { class: 'tx' }, h('div', { class: 'ti' }, p.name), h('div', { class: 'su wrap' }, p.blurb)),
       toggle(isPresetShown(app.state.dashboards, p.key), async v => {
@@ -235,7 +248,7 @@ function dashboardsCard(app) {
         if (r.error) { alert(r.error); draw(); return; }
         app.state.dashboards = r.dashboards; app.state.instances = r.instances; reconcile(app.state); await saveState(app.state); draw(); app.rebuild(false);
       }, ['Show', 'Hide'], p.name + ' dashboard')));
-    card.replaceChildren(h('h3', {}, 'Dashboards'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Add your own with the + beside Dashboards in the sidebar.'), h('div', { class: 'list' }, rows));
+    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. Add your own with the + beside Dashboards in the sidebar.'), h('div', { class: 'list' }, allRow, ...rows));
   };
   draw(); return card;
 }

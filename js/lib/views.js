@@ -60,5 +60,8 @@ export const extraIds = instances => { const seen = new Set(), out = []; for (co
 export const allLayout = (layout, instances) => normalise(layout, layoutIds(instances), defaultSizes(instances), extraIds(instances));
 export const dashLayout = (layout, instances) => normaliseDash(layout, layoutIds(instances), defaultSizes(instances));
 // Dashboard tabs with their widget counts, All first. Used by the popup and anywhere a dashboard list is needed.
-export const dashboardList = (st, instances) => [{ id: 'all', name: 'All', count: visible(allLayout(st.layout, instances)).length },
+// All can be hidden, but never while it would leave no dashboard to open.
+export const allShown = st => !(st.settings?.hideAll && (st.dashboards || []).some(d => !d.hidden));
+export const fallbackDash = st => (allShown(st) ? 'all' : (st.dashboards || []).find(d => !d.hidden).id);
+export const dashboardList = (st, instances) => [...(allShown(st) ? [{ id: 'all', name: 'All', count: visible(allLayout(st.layout, instances)).length }] : []),
   ...(st.dashboards || []).filter(d => !d.hidden).map(d => ({ id: d.id, name: d.name, preset: d.preset, count: dashLayout(d.layout, instances).order.length }))];

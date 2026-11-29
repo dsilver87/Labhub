@@ -3,7 +3,7 @@ import { installA11y } from './a11y.js';
 import { loadState, getCache, orderedServices } from '../lib/store.js';
 import { label, openUrl, hasWidget } from '../lib/services.js';
 import { DEMO_INSTANCES, demoData } from '../lib/demo.js';
-import { dashboardList } from '../lib/views.js';
+import { dashboardList, fallbackDash } from '../lib/views.js';
 import { presetOf, groupServices } from '../lib/presets.js';
 import { applyTheme } from '../lib/theme.js';
 import { appIconPath } from '../lib/appicon.js';
@@ -15,7 +15,7 @@ const api = typeof browser !== 'undefined' ? browser : chrome;
   const d = i => demo ? demoData(i) : cache[i.id]?.data;
   const open = (url) => { api.tabs.create({ url }); window.close(); };
   const app = document.getElementById('app'), go = hash => open(api.runtime.getURL('app.html' + hash));
-  const dashes = dashboardList(st, list), last = dashes.some(x => x.id === st.settings.lastDash) ? st.settings.lastDash : 'all';
+  const dashes = dashboardList(st, list), last = dashes.some(x => x.id === st.settings.lastDash) ? st.settings.lastDash : fallbackDash(st);
   const tileFn = i => { const n = d(i)?.badge; return h('a', { class: 'tile', href: openUrl(i) || '#', onclick: e => { e.preventDefault(); if (openUrl(i)) open(openUrl(i)); } }, icon(i, st.settings.iconStyle, 22), h('span', { style: { flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, label(i)), n > 0 ? h('span', { class: 'pill' }, n) : null); };
   app.append(h('div', { class: 'hdr', style: { height: '44px' } }, h('img', { src: appIconPath(st.settings, 32), width: 22, height: 22, alt: '' }), h('h1', { style: { fontSize: '14px' } }, 'Labhub')),
     h('div', { class: 'scroll' }, list.length ? [

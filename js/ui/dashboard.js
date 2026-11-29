@@ -9,7 +9,7 @@ import { createSearch, searchEnv } from './search.js';
 import { presetOf, resetPreset } from '../lib/presets.js';
 import { ago } from '../lib/format.js';
 import { isStale } from '../lib/diag.js';
-import { widgetItems, defaultSizes, needsData, itemTitle, allLayout, dashLayout } from '../lib/views.js';
+import { widgetItems, defaultSizes, needsData, itemTitle, allLayout, dashLayout, allShown, fallbackDash } from '../lib/views.js';
 
 export function createDashboard(app) {
   const root = h('div', { class: 'scroll' });
@@ -19,7 +19,7 @@ export function createDashboard(app) {
   const eligible = () => app.instances().filter(needsData);
   const allDashes = () => app.state.dashboards || [];
   const dashes = () => allDashes().filter(d => !d.hidden);
-  const curId = () => { const id = app.state.settings.lastDash; return dashes().some(d => d.id === id) ? id : 'all'; };
+  const curId = () => { const id = app.state.settings.lastDash; return dashes().some(d => d.id === id) || (id === 'all' && allShown(app.state)) ? id : fallbackDash(app.state); };
   const curDash = () => dashes().find(d => d.id === curId()) || null; // null = All
   const norm = l => (curDash() ? dashLayout(l, app.instances()) : allLayout(l, app.instances()));
   const stored = () => (curDash() ? curDash().layout : app.state.layout);
@@ -133,7 +133,7 @@ export function createDashboard(app) {
   return {
     el: root, title: 'Dashboard',
     async mount() {
-      keyh = e => { if (e.altKey || e.ctrlKey || e.metaKey || editing || /input|textarea|select/i.test(document.activeElement?.tagName)) return; const n = Number(e.key); if (n >= 1 && n <= Math.min(9, dashes().length + 1)) switchTo(n === 1 ? 'all' : dashes()[n - 2].id); };
+      keyh = e => { if (e.altKey || e.ctrlKey || e.metaKey || editing || /input|textarea|select/i.test(document.activeElement?.tagName)) return; const n = Number(e.key); const ids = [...(allShown(app.state) ? ['all'] : []), ...dashes().map(d => d.id)]; if (n >= 1 && n <= Math.min(9, ids.length)) switchTo(ids[n - 1]); };
       window.addEventListener('keydown', keyh);
       visH = () => { if (!document.hidden && !editing) for (const i of eligible()) if (isStale(cache[i.id], i)) refresh(i); };
       document.addEventListener('visibilitychange', visH);
