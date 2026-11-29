@@ -6,11 +6,13 @@ const stats = { key: 'stats', label: 'Stats', size: 'S', pick: d => ({ stats: d.
 const main = (key, label, controls = false) => ({ key, label, pick: d => ({ rows: d.rows, listTitle: label, controls: controls ? d.controls : undefined }) });
 const extra0 = (key, label, controls = false) => ({ key, label, pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: label, controls: controls ? d.controls : undefined }) });
 const COMBINED = 'combined', COMBINED_ID = 'combined#upcoming', COMBINED_TITLE = 'Upcoming · Sonarr + Radarr';
-const arr = [main('upcoming', 'Upcoming'), extra0('queue', 'Queue'), stats, { key: COMBINED, label: 'Upcoming (Sonarr + Radarr)', size: 'L', pick: d => ({ rows: d.rows }) }];
+export const SEARCH = 'search', SEARCH_ID = 'combined#search', SEARCH_TITLE = 'Search and add';
+const searchView = { key: SEARCH, label: SEARCH_TITLE, size: 'M', pick: () => ({}) };
+const arr = [main('upcoming', 'Upcoming'), extra0('queue', 'Queue'), stats, { key: COMBINED, label: 'Upcoming (Sonarr + Radarr)', size: 'L', pick: d => ({ rows: d.rows }) }, searchView];
 const dl = [main('queue', 'Queue', true), stats];
 export const VIEWS = {
   sonarr: arr, radarr: arr, nzbget: dl, sabnzbd: dl,
-  seerr: [main('requests', 'Requests'), stats],
+  seerr: [main('requests', 'Requests'), stats, searchView],
   plex: [main('streams', 'Streams'), stats], jellyfin: [main('streams', 'Streams'), extra0('latest', 'Recently added'), stats], tautulli: [main('streams', 'Streams'), stats],
   dockhand: [main('environments', 'Environments'), extra0('containers', 'Containers', true), stats],
   proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats],
@@ -29,17 +31,18 @@ export const itemId = (inst, view) => (view ? `${inst.id}#${view}` : inst.id);
 export const parseItem = id => { const [inst, view] = String(id).split('#'); return { inst, view: view || null }; };
 // All dashboard items for the given instances, in a stable order.
 export function widgetItems(instances) {
-  const out = [], sources = []; let at = -1;
+  const out = [], groups = { [COMBINED]: { id: COMBINED_ID, sources: [], at: -1 }, [SEARCH]: { id: SEARCH_ID, sources: [], at: -1 } };
   for (const inst of instances) {
     if (!hasWidget(inst)) { out.push({ id: inst.id, inst, view: 'link', link: true }); continue; } // link-only services get a small link tile
     if (inst.widget) out.push({ id: itemId(inst), inst, view: null });
     for (const k of viewKeys(inst.type)) { // every widget a service offers is available; Add widget places it
       if (!findView(inst.type, k)) continue;
-      if (k === COMBINED) { if (!sources.length) at = out.length; sources.push(inst); } else out.push({ id: itemId(inst, k), inst, view: k });
+      const g = groups[k];
+      if (g) { if (!g.sources.length) g.at = out.length; g.sources.push(inst); } else out.push({ id: itemId(inst, k), inst, view: k });
     }
   }
-  // One merged Upcoming widget for every Sonarr/Radarr that has it ticked.
-  if (sources.length) out.splice(at, 0, { id: COMBINED_ID, inst: sources[0], insts: sources, view: COMBINED, combined: true });
+  // Merged widgets (Upcoming across Sonarr/Radarr, and one Search and add) sit where their first source is; later positions first so indexes hold.
+  for (const [view, g] of Object.entries(groups).filter(([, g]) => g.sources.length).sort((a, b) => b[1].at - a[1].at)) out.splice(g.at, 0, { id: g.id, inst: g.sources[0], insts: g.sources, view, combined: true });
   return out;
 }
 export const layoutIds = instances => widgetItems(instances).map(i => i.id);
@@ -51,7 +54,7 @@ export function viewData(inst, view, d) {
   const v = findView(inst.type, view);
   return v ? { badge: d.badge, ...v.pick(d) } : d;
 }
-export function itemTitle(inst, view, name) { if (view === COMBINED) return COMBINED_TITLE; const v = view && findView(inst.type, view); return v ? `${name} · ${v.label}` : name; }
+export function itemTitle(inst, view, name) { if (view === COMBINED) return COMBINED_TITLE; if (view === SEARCH) return SEARCH_TITLE; const v = view && findView(inst.type, view); return v ? `${name} · ${v.label}` : name; }
 // Each service's first widget (Overview, or its first focused one) lands on All automatically; the rest wait in the tray.
 export const extraIds = instances => { const seen = new Set(), out = []; for (const it of widgetItems(instances)) { if (it.combined || it.link || seen.has(it.inst.id)) out.push(it.id); else seen.add(it.inst.id); } return out; };
 export const allLayout = (layout, instances) => normalise(layout, layoutIds(instances), defaultSizes(instances), extraIds(instances));

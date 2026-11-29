@@ -15,7 +15,7 @@ export const storage = {
   },
   onChange(fn) { if (hasChrome && chrome.storage.onChanged) chrome.storage.onChanged.addListener((c, a) => { if (a === 'local') fn(c); }); }
 };
-export const DEFAULT_SETTINGS = { theme: 'system', iconStyle: 'logo', replaceNewTab: true, openInNewTab: false, demo: false, lastSeenVersion: '', sidebarCollapsed: false, lastDash: 'all', upcomingMode: 'list', sideFold: {}, groupServices: false, serviceOrder: 'alpha', customOrderSet: false, appIcon: 'rack-navy', hosts: [], hostsMigrated: false };
+export const DEFAULT_SETTINGS = { theme: 'system', iconStyle: 'logo', replaceNewTab: true, openInNewTab: false, demo: false, lastSeenVersion: '', sidebarCollapsed: false, lastDash: 'all', upcomingMode: 'list', sideFold: {}, groupServices: false, serviceOrder: 'alpha', customOrderSet: false, appIcon: 'rack-navy', hosts: [], hostsMigrated: false, searchVia: 'arr', addDefaults: {} };
 export const uid = () => 'i' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 export function newInstance(type, over = {}) {
   return { id: uid(), type, name: '', url: SERVICES[type]?.defaultUrl || '', extUrl: '', key: '', user: '', pass: '', entities: '', env: '', controls: false, views: [], widget: true, popup: true, refresh: 60, badge: false, posters: true, icon: '', hostId: '', scheme: 'http', port: '', path: '', ...over };

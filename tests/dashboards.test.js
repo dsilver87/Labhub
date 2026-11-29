@@ -7,10 +7,10 @@ import { DEFAULT_SETTINGS } from '../js/lib/store.js';
 const s = newInstance('sonarr', { id: 's', views: ['upcoming', 'queue', 'stats'] }), r = newInstance('radarr', { id: 'r' }), n = newInstance('nzbget', { id: 'n', widget: false, views: ['queue', 'stats'] });
 describe('dashboards', () => {
   it('one widget per service lands on All, every other widget a service offers waits hidden', () => {
-    const extra = ['s#upcoming', 's#queue', 's#stats', 'combined#upcoming', 'r#upcoming', 'r#queue', 'r#stats', 'n#stats'];
+    const extra = ['s#upcoming', 's#queue', 's#stats', 'combined#search', 'combined#upcoming', 'r#upcoming', 'r#queue', 'r#stats', 'n#stats'];
     expect(extraIds([s, r, n])).toEqual(extra);
     const l = allLayout(null, [s, r, n]);
-    expect(l.order).toEqual(['s', 's#upcoming', 's#queue', 's#stats', 'combined#upcoming', 'r', 'r#upcoming', 'r#queue', 'r#stats', 'n#queue', 'n#stats']);
+    expect(l.order).toEqual(['s', 's#upcoming', 's#queue', 's#stats', 'combined#search', 'combined#upcoming', 'r', 'r#upcoming', 'r#queue', 'r#stats', 'n#queue', 'n#stats']);
     expect(l.hidden).toEqual(extra);
   });
   it('an existing All layout is left alone when focused widgets already exist in it', () => {
@@ -106,8 +106,8 @@ describe('combined upcoming', () => {
   const ra = { id: 'r1', type: 'radarr', name: 'Radarr', url: 'http://r', widget: true, views: ['combined', 'queue'] };
   it('emits one merged item and no per-instance combined items', () => {
     const it = widgetItems([sn, ra]);
-    expect(it.filter(i => i.combined)).toHaveLength(1);
-    expect(it.find(i => i.combined).insts.map(i => i.id)).toEqual(['s1', 'r1']);
+    expect(it.filter(i => i.view === 'combined')).toHaveLength(1);
+    expect(it.find(i => i.view === 'combined').insts.map(i => i.id)).toEqual(['s1', 'r1']);
     expect(layoutIds([sn, ra])).toContain('combined#upcoming');
     expect(it.filter(i => i.view === 'combined')).toHaveLength(1);
   });
@@ -254,5 +254,32 @@ describe('hosts only', () => {
     expect([a.hostId === b.hostId, a.port, b.scheme, b.path, b.url]).toEqual([true, '8989', 'https', '/radarr', 'https://192.168.1.20:7878/radarr']);
     expect(c.hostId).toBe('');
     st.settings.hosts = []; reconcile(st); expect(st.settings.hosts).toEqual([]); // not redone after the first time
+  });
+});
+
+import { fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd } from '../js/lib/search.js';
+describe('search and add', () => {
+  const sonarr = { id: 's', type: 'sonarr', name: 'Sonarr' }, radarr = { id: 'r', type: 'radarr', name: 'Radarr' };
+  it('shapes Sonarr and Radarr lookups, with a poster and whether it is already in the library', () => {
+    const t = fromLookup(sonarr, { title: 'Dune: Prophecy', year: 2024, tvdbId: 9, id: 0, seasons: [{ seasonNumber: 0 }, { seasonNumber: 1 }], images: [{ coverType: 'poster', remoteUrl: 'https://x/p.jpg' }] });
+    expect([t.kind, t.key, t.seasons, t.poster, t.inLibrary]).toEqual(['tv', 's:9', 1, 'https://x/p.jpg', false]);
+    expect(fromLookup(radarr, { title: 'Dune', year: 2021, tmdbId: 438631, id: 14 })).toMatchObject({ kind: 'movie', key: 'r:438631', inLibrary: true });
+  });
+  it('shapes Seerr results, skipping people, with its status words', () => {
+    const inst = { id: 'e', type: 'seerr' };
+    expect(fromSeerr(inst, { mediaType: 'person', id: 1 })).toBe(null);
+    expect(fromSeerr(inst, { mediaType: 'movie', id: 5, title: 'Dune', releaseDate: '2021-10-01', posterPath: '/a.jpg', mediaInfo: { status: 5 } })).toMatchObject({ kind: 'movie', year: '2021', status: 'Available', tmdbId: 5, poster: '/imageproxy/tmdb/t/p/w185/a.jpg' });
+    expect([seerrStatus(2), seerrStatus(3), seerrStatus(4), seerrStatus(1)]).toEqual(['Pending', 'Processing', 'Partly available', '']);
+  });
+  const opts = { roots: [{ path: '/tv' }, { path: '/anime' }], profiles: [{ id: 4, name: 'HD' }, { id: 7, name: '4K' }], tags: [{ id: 1, label: 'kids' }], languageId: null };
+  it('starts from the last used choices when they still exist, else the first folder and profile', () => {
+    expect(pickDefaults('sonarr', null, opts)).toMatchObject({ root: '/tv', profile: 4, monitor: 'firstSeason', seasonFolder: true, search: true, tags: [] });
+    expect(pickDefaults('sonarr', { root: '/anime', profile: 7, monitor: 'all', seriesType: 'anime', seasonFolder: false, search: false, tags: [1, 9] }, opts)).toMatchObject({ root: '/anime', profile: 7, monitor: 'all', seriesType: 'anime', seasonFolder: false, search: false, tags: [1] });
+    expect(pickDefaults('radarr', { root: '/gone', profile: 99, monitor: 'bogus' }, opts)).toMatchObject({ root: '/tv', profile: 4, monitor: 'movieOnly', minAvail: 'released' });
+  });
+  it('builds the add request with the chosen options', () => {
+    const raw = { title: 'Dune: Prophecy', tvdbId: 9 };
+    expect(buildAdd('sonarr', raw, { profile: '7', root: '/tv', tags: [1], seriesType: 'standard', seasonFolder: true, monitor: 'firstSeason', search: true }, 2)).toMatchObject({ title: 'Dune: Prophecy', qualityProfileId: 7, rootFolderPath: '/tv', tags: [1], seriesType: 'standard', seasonFolder: true, languageProfileId: 2, addOptions: { monitor: 'firstSeason', searchForMissingEpisodes: true, searchForCutoffUnmetEpisodes: false } });
+    expect(buildAdd('radarr', { title: 'Dune', tmdbId: 1 }, { profile: 4, root: '/movies', tags: [], minAvail: 'released', monitor: 'movieOnly', search: false })).toMatchObject({ minimumAvailability: 'released', addOptions: { monitor: 'movieOnly', searchForMovie: false } });
   });
 });

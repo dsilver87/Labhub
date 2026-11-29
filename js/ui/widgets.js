@@ -113,3 +113,10 @@ export function combinedEl(sources, ctx, wid) {
   const w = h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': 'Upcoming · Sonarr + Radarr' }, headEl(ctx, wid, size, ic, 'Upcoming · ' + names.map(n => n === 'sonarr' ? 'Sonarr' : 'Radarr').join(' + '), null, ctx.editing ? null : toggle, sources), body);
   return w;
 }
+
+// Search and add titles. The panel itself lives in the dashboard (ctx.search) so it survives redraws.
+export function searchEl(sources, ctx, wid) {
+  const size = ctx.layout.sizes[wid] || 'M', ic = h('span', { class: 'icpair' }, sources.slice(0, 3).map(i => icon(i, ctx.settings.iconStyle, 18)));
+  return h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': 'Search and add' }, headEl({ ...ctx, refresh: null }, wid, size, ic, 'Search and add', null, null, []),
+    ctx.editing ? h('div', { class: 'foot-note' }, 'Search and add titles through Sonarr, Radarr or Seerr.') : ctx.search.el);
+}

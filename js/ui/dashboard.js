@@ -4,7 +4,8 @@ import { hasWidget, label, openUrl } from '../lib/services.js';
 import * as L from '../lib/layout.js';
 import { loadInstance, ping, hasAccess } from '../lib/api.js';
 import { getCache, setCache, saveState, uid, MAX_DASHBOARDS } from '../lib/store.js';
-import { widgetEl, combinedEl, linkEl } from './widgets.js';
+import { widgetEl, combinedEl, linkEl, searchEl } from './widgets.js';
+import { createSearch, searchEnv } from './search.js';
 import { presetOf } from '../lib/presets.js';
 import { ago } from '../lib/format.js';
 import { isStale } from '../lib/diag.js';
@@ -12,6 +13,7 @@ import { widgetItems, defaultSizes, needsData, itemTitle, allLayout, dashLayout 
 
 export function createDashboard(app) {
   const root = h('div', { class: 'scroll' });
+  const search = createSearch(searchEnv(app));
   let editing = false, draft = null, timers = [], cache = {}, keyh = null, visH = null;
   const items = () => widgetItems(app.instances());
   const eligible = () => app.instances().filter(needsData);
@@ -54,7 +56,7 @@ export function createDashboard(app) {
     timers.forEach(clearInterval); timers = [];
     for (const i of eligible()) timers.push(setInterval(() => { if (!document.hidden && !editing) refresh(i); }, i.refresh * 1000));
   }
-  const ctx = () => ({ settings: app.state.settings, cache, layout: editing ? draft : stored(), editing, hideLabel: curDash() ? 'Remove from this dashboard' : 'Hide', demo: app.state.settings.demo,
+  const ctx = () => ({ search, settings: app.state.settings, cache, layout: editing ? draft : stored(), editing, hideLabel: curDash() ? 'Remove from this dashboard' : 'Hide', demo: app.state.settings.demo,
     busy, refresh: insts => Promise.all(insts.filter(i => !busy.has(i.id)).map(i => refresh(i, 'manual'))),
     setSetting: async (k, v) => { app.state.settings[k] = v; await saveState(app.state); render(); },
     act: async (inst, id, a, confirmText, wid) => {
@@ -98,7 +100,7 @@ export function createDashboard(app) {
     if (!app.instances().length) { root.replaceChildren(firstRun()); return; }
     const c = ctx(); c.layout = lay;
     const grid = h('div', { class: 'grid' + (editing ? ' editing-grid' : '') });
-    for (const id of L.visible(lay)) { const it = items().find(i => i.id === id); if (it) grid.append(it.combined ? combinedEl(it.insts, c, it.id) : it.link ? linkEl(it.inst, c, it.id) : widgetEl(it.inst, c, it.view, it.id)); }
+    for (const id of L.visible(lay)) { const it = items().find(i => i.id === id); if (it) grid.append(it.view === 'search' ? searchEl(it.insts, c, it.id) : it.combined ? combinedEl(it.insts, c, it.id) : it.link ? linkEl(it.inst, c, it.id) : widgetEl(it.inst, c, it.view, it.id)); }
     if (editing) wireDnD(grid);
     const dsh = curDash();
     if (dsh && !L.visible(lay).length) frag.push(h('div', { class: 'foot-note', style: { margin: '8px 0 16px' } }, editing ? 'Nothing here yet. Add widgets from the list below.' : 'This dashboard is empty. Use Edit layout to add widgets.'));
@@ -107,7 +109,8 @@ export function createDashboard(app) {
     else if (editing && lay.hidden.length) frag.push(h('section', { class: 'tray' }, h('h3', { class: 'lt', style: { margin: 0 } }, 'Hidden widgets'), h('div', { class: 'chips' }, lay.hidden.map(id => { const it = items().find(x => x.id === id); return it && h('button', { class: 'btn sm', onclick: () => { draft = L.show(draft, id); render(); } }, '+ ' + itemTitle(it.inst, it.view, label(it.inst))); }))));
     const lk = links();
     if (lk.length && !editing && !dsh) frag.push(h('div', { class: 'tiles' }, lk.map(i => h('a', { class: 'tile', href: openUrl(i) || '#', target: app.state.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, icon(i, app.state.settings.iconStyle, 24), h('span', {}, label(i))))));
-    root.replaceChildren(...frag); sync();
+    const keep = search.el.contains(document.activeElement) ? document.activeElement : null;
+    root.replaceChildren(...frag); sync(); search.refresh(); keep?.focus();
   }
   function addTray(lay, d) {
     const missing = items().filter(i => !lay.order.includes(i.id)), dz = defaultSizes(app.instances());

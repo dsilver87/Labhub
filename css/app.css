@@ -143,3 +143,11 @@ dialog.about{width:min(460px,94vw);max-width:none;padding:22px 24px;border-radiu
 .pophd{padding:2px 0 4px}
 .item .su.wrap{white-space:normal;overflow:visible;text-overflow:clip}
 .opt .ti{font-weight:600;font-size:13px}.opt .su{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4}
+
+.srch{display:grid;gap:8px}.srch-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.srch-head .field{flex:1 1 160px;min-width:0}.srch-via:empty{display:none}
+.sres{border-top:1px solid var(--border)}.sres .item{padding:6px 0}.sres .item .tx{min-width:0}
+.spill{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--bg);color:var(--muted);white-space:nowrap}.spill.ok{color:var(--ok,#2f9e6f)}.spill.acc{color:var(--accent-text)}
+.sform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:6px 0 12px}.sform .btnrow,.sform .sfc{grid-column:1/-1}
+.sf{display:grid;gap:4px;font-size:12px;color:var(--muted)}.sfc{display:flex;align-items:center;gap:6px;font-size:13px}.sform .chips{display:flex;flex-wrap:wrap;gap:6px 12px}
+dialog.sjump{width:620px;max-width:92vw;margin:10vh auto auto;padding:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text)}dialog.sjump::backdrop{background:rgba(0,0,0,.35)}
+dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:hidden}
