@@ -53,6 +53,21 @@ describe('synology', () => {
     expect(d.stats.map(s => s.v)).toEqual(['9%', '38%', '44 °C', '42d 0h']); expect(d.rows[0].progress).toBe(65); expect(d.foot).toBe('DS923+ · DSM 7.2');
     await new Promise(r => setTimeout(r, 0)); expect(f.mock.calls.at(-1)[1].body).toContain('method=logout');
   });
+  it('explains DSM login errors', async () => {
+    const msg = async code => { vi.stubGlobal('fetch', vi.fn(async () => json({ success: false, error: { code } }))); try { await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'x', pass: 'y' })); } catch (e) { return e.message; } };
+    expect(await msg(402)).toMatch(/402.*Permissions.*Protection/); expect(await msg(401)).toMatch(/disabled/); expect(await msg(400)).toMatch(/bad username or password/);
+    expect(await msg(407)).toMatch(/blocked/); expect(await msg(409)).toMatch(/expired/); expect(await msg(999)).toBe('Login failed (DSM error 999)');
+  });
+  it('shows an unhealthy or nearly full volume clearly', async () => {
+    const f = vi.fn(async (u, o) => { const q = new URLSearchParams(o.body), api = q.get('api'), ok = d => json({ success: true, data: d });
+      if (api === 'SYNO.API.Auth') return ok({ sid: 'SID' });
+      if (api === 'SYNO.Core.System') return ok({ model: 'DS918+', sys_temp: 40, up_time: '10:00:00' }); if (api === 'SYNO.Core.System.Utilization') return ok({ cpu: { user_load: 1 }, memory: { real_usage: 10 } });
+      return ok({ volumes: [{ id: 'volume_1', vol_path: '/volume1', status: 'attention', size: { total: '1000', used: '1000' } }, { id: 'volume_2', vol_path: '/volume2', status: 'normal', size: { total: '1000', used: '960' } }], disks: [] }); });
+    vi.stubGlobal('fetch', f);
+    const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'mon', pass: 'p' }));
+    expect(d.rows[0]).toMatchObject({ right: 'Needs attention', tone: 'warn' }); expect(d.rows[1]).toMatchObject({ right: '96%', tone: 'warn' });
+    expect(d.health).toEqual([expect.objectContaining({ type: 'warning', message: expect.stringContaining('volume1: needs attention') })]); expect(d.badge).toBe(1);
+  });
   it('bad password is an auth error', async () => {
     vi.stubGlobal('fetch', mkFetch(false));
     await expect(loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'x', pass: 'y' }))).rejects.toMatchObject({ kind: 'auth' });

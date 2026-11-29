@@ -13,7 +13,8 @@ function rowEl(inst, row, ctx) {
   const hasPoster = 'poster' in row || inst.type === 'seerr';
   const run = (a, id) => async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, id, a.key, a.confirm)) === false) btn.disabled = false; };
   const btns = row.actions ? h('div', { class: 'acts' }, row.actions.map(a => h('button', { class: 'btn sm' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), onclick: run(a, row.id) }, a.label))) : null;
-  const right = btns && row.right ? h('div', { class: 'acts', style: { alignItems: 'center' } }, h('span', { class: 'rt' }, row.right), btns) : btns || (row.right ? h('span', { class: 'rt' }, row.right) : null);
+  const rt = 'rt' + (row.tone ? ' tone-' + row.tone : '');
+  const right = btns && row.right ? h('div', { class: 'acts', style: { alignItems: 'center' } }, h('span', { class: rt }, row.right), btns) : btns || (row.right ? h('span', { class: rt }, row.right) : null);
   return h('div', { class: 'item' }, hasPoster ? poster(inst, row, ctx) : null,
     h('div', { class: 'tx' }, h('div', { class: 'ti', title: row.title }, row.title), row.sub ? h('div', { class: 'su' }, row.sub) : null,
       row.progress != null ? h('div', { class: 'bar' }, h('i', { style: { width: Math.min(100, row.progress) + '%' } })) : null), right);

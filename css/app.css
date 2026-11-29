@@ -56,7 +56,7 @@ a.btn:hover{background:var(--hover);text-decoration:none}a.btn.sm{height:var(--b
 .stat .v{font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stat .k{font-size:11px;color:var(--muted)}
 .list{display:flex;flex-direction:column;gap:8px}.lt{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .item{display:flex;gap:10px;align-items:center;min-width:0}.item .tx{flex:1;min-width:0}.item .ti{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}.item .su{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--fs-sm)}
-.item .rt{color:var(--muted);font-size:var(--fs-sm);white-space:nowrap}
+.item .rt{color:var(--muted);font-size:var(--fs-sm);white-space:nowrap}.item .rt.tone-warn,.item .rt.tone-bad{font-weight:600}.item .rt.tone-warn{color:var(--warn)}.item .rt.tone-bad{color:var(--err)}
 .poster{width:34px;height:50px;border-radius:4px;background:var(--tint);object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;color:var(--faint);font-weight:700}
 .bar{height:4px;border-radius:2px;background:var(--tint);margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent-line)}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts.ctl{padding-top:4px;border-top:1px solid var(--rule)}.state.note{background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok)}

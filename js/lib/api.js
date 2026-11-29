@@ -47,6 +47,17 @@ async function healthOf(b, H) {
 const issueCount = hl => (hl || []).filter(x => x.type !== 'notice').length;
 const tone = (n, t = 'warn') => (n > 0 ? t : undefined);
 const s2 = n => pad(n);
+// DSM's login error codes, in words you can act on.
+const DSM_STATE = { attention: 'Needs attention', degraded: 'Degraded', crashed: 'Crashed', failed: 'Failed', background: 'Checking', repairing: 'Repairing', expanding: 'Expanding' };
+const DSM_LOGIN = {
+  400: 'Authentication failed (bad username or password)',
+  401: 'This DSM account is disabled. Enable it in Control Panel → User & Group',
+  402: 'DSM refused this login (error 402). The account may be denied DSM access (User & Group → Permissions → Applications) or this computer\'s IP may be blocked (Security → Protection)',
+  403: '2-step verification is on for this account; use an account without it', 404: '2-step verification is on for this account; use an account without it',
+  406: 'DSM requires 2-factor authentication for this account; use an account without it',
+  407: 'This computer\'s IP is blocked by DSM. Allow it under Control Panel → Security → Protection',
+  408: 'This DSM password has expired. Log in to DSM in a browser and change it', 409: 'This DSM password has expired. Log in to DSM in a browser and change it', 410: 'DSM wants this password changed. Log in in a browser and change it'
+};
 const ARR = { sonarr: { search: 'MissingEpisodeSearch', refresh: 'RefreshSeries' }, radarr: { search: 'MissingMoviesSearch', refresh: 'RefreshMovie' } };
 const arrControls = inst => (inst.controls ? [{ key: 'search-missing', label: 'Search missing' }, { key: 'rss', label: 'RSS sync' }, { key: 'refresh', label: 'Refresh' }] : undefined);
 const queueRows = (inst, q) => (q.records || []).slice(0, 5).map(r => ({ id: r.id, title: r.title || 'Unknown', sub: `${bytes(r.size)} · ${r.status || ''}`, progress: pct((r.size || 0) - (r.sizeleft || 0), r.size || 0),
@@ -292,7 +303,7 @@ const L = {
   async 'synology-dsm'(inst) {
     const b = base(inst), form = o => ({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o).toString() });
     const a = await req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'login', account: inst.user, passwd: inst.pass, session: 'Core', format: 'sid' }));
-    if (!a.success) { const c = a.error?.code; throw new ApiError('auth', c === 403 || c === 404 ? '2-step verification is on for this account; use an account without it' : c === 400 || c === 401 ? 'Authentication failed (bad username or password)' : 'Login failed (DSM error ' + c + ')'); }
+    if (!a.success) { const c = a.error?.code; throw new ApiError('auth', DSM_LOGIN[c] || 'Login failed (DSM error ' + c + ')'); }
     const sid = a.data.sid, call = (api, method, v = 1) => req(`${b}/webapi/entry.cgi`, form({ api, version: v, method, _sid: sid })).then(r => { if (!r.success) throw new ApiError('http', `${api} error ${r.error?.code}`); return r.data; });
     try {
       const [sys, util, sto] = await Promise.allSettled([call('SYNO.Core.System', 'info'), call('SYNO.Core.System.Utilization', 'get'), call('SYNO.Storage.CGI.Storage', 'load_info')]);
@@ -304,11 +315,14 @@ const L = {
       const up = String(S.up_time ?? ''); let upSec = NaN;
       if (/^\d+:\d+:\d+$/.test(up)) { const [h, mi, s] = up.split(':').map(Number); upSec = h * 3600 + mi * 60 + s; } else if (/^\d+$/.test(up)) upSec = +up;
       const days = Number.isFinite(upSec) ? (upSec >= 86400 ? Math.floor(upSec / 86400) + 'd ' + Math.floor((upSec % 86400) / 3600) + 'h' : eta(upSec)) : '–';
-      const rows = (O.volumes || []).map(v => { const tot = +v.size?.total || 0, used = +v.size?.used || 0; return { id: v.id, title: (v.vol_path || v.id || 'Volume').replace('/', ''), sub: `${bytes(used)} of ${bytes(tot)} used`, right: v.status === 'normal' ? pct(used, tot) + '%' : v.status, progress: pct(used, tot) }; });
+      const rows = (O.volumes || []).map(v => { const tot = +v.size?.total || 0, used = +v.size?.used || 0; return { id: v.id, title: (v.vol_path || v.id || 'Volume').replace('/', ''), sub: `${bytes(used)} of ${bytes(tot)} used`, ...(v.status === 'normal' ? { right: pct(used, tot) + '%', ...(pct(used, tot) >= 95 ? { tone: 'warn' } : {}) } : { right: DSM_STATE[v.status] || String(v.status), tone: ['crashed', 'failed', 'deleting'].includes(v.status) ? 'bad' : 'warn' }), progress: pct(used, tot) }; });
       const bad = (O.volumes || []).filter(v => v.status && v.status !== 'normal').length + (O.disks || []).filter(d => d.status && !['normal', 'initialized'].includes(d.status)).length;
       const stats = [{ k: 'CPU', v: cpu == null ? '–' : Math.round(cpu) + '%' }, { k: 'RAM', v: ram == null ? '–' : Math.round(ram) + '%' }, { k: 'Temp', v: maxT > 0 ? maxT + ' °C' : '–', tone: S.temperature_warning ? 'warn' : undefined }, { k: 'Uptime', v: days }];
       const foot = [S.model, S.firmware_ver, bad ? bad + ' storage issue' + (bad > 1 ? 's' : '') : null].filter(Boolean).join(' · ');
-      return { badge: bad, stats, listTitle: rows.length ? 'Volumes' : '', rows, foot };
+      const label = s => DSM_STATE[s] || String(s), vname = v => (v.vol_path || v.id || 'Volume').replace('/', '');
+      const health = [...(O.volumes || []).filter(v => v.status && v.status !== 'normal').map(v => ({ source: 'storage', type: ['crashed', 'failed'].includes(v.status) ? 'error' : 'warning', message: `${vname(v)}: ${label(v.status).toLowerCase()}. Check Storage Manager in DSM` })),
+        ...(O.disks || []).filter(d => d.status && !['normal', 'initialized'].includes(d.status)).map(d => ({ source: 'storage', type: 'warning', message: `${d.name || d.id || 'Disk'}: ${label(d.status).toLowerCase()}` }))];
+      return { badge: bad, stats, listTitle: rows.length ? 'Volumes' : '', rows, health, foot };
     } finally { req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'logout', session: 'Core', _sid: sid })).catch(() => {}); }
   },
   async unifi(inst) {
