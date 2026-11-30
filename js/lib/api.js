@@ -289,13 +289,13 @@ const L = {
         const s = containerStatus(state, bad);
         const actions = !inst.controls ? undefined : state === 'running' ? [{ key: 'restart', label: 'Restart', confirm: `Restart ${name}?` }, { key: 'stop', label: 'Stop', danger: true, confirm: `Stop ${name}?` }] : [{ key: 'start', label: 'Start' }];
         if (actions && upd) actions.unshift({ key: 'update', label: 'Update', primary: true, confirm: `Pull the new image and recreate ${name}?` });
-        return { id: `${p.env.id}:${cid}`, title: name, sub: [x.image ?? x.Image, upd ? 'update available' : null].filter(Boolean).join(' · '), right: s.label, pill: s.tone, rank: bad ? 0 : upd ? 1 : state !== 'running' ? 2 : 3, ...(actions ? { actions } : {}) };
+        return { id: `${p.env.id}:${cid}`, title: name, sub: String(x.image ?? x.Image ?? ''), badge: upd ? 'update' : undefined, right: s.label, pill: s.tone, rank: bad ? 0 : upd ? 1 : state !== 'running' ? 2 : 3, ...(actions ? { actions } : {}) };
       })).sort((a, c) => a.rank - c.rank).slice(0, 8);
       if (rows.length) extra.push({ title: 'Containers', rows });
     }
     return { badge: sum('upd') + sum('unhealthy'), stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
       listTitle: 'Environments', rows: per.map(p => ({ id: p.env.id, title: p.env.name || 'Environment ' + p.env.id, sub: `${p.running} of ${p.total} running`, right: p.upd ? p.upd + ' updates' : '', progress: pct(p.running, p.total) })),
-      extra, controls: inst.controls ? [{ key: 'check-updates', label: 'Check for updates' }] : undefined };
+      extra, controls: inst.controls ? [{ key: 'check-updates', label: 'Check for updates' }, ...(sum('upd') > 0 ? [{ key: 'update-all', label: `Update all (${sum('upd')})`, confirm: `Update ${sum('upd')} container${sum('upd') === 1 ? '' : 's'}? Each pulls its new image and is recreated.` }] : [])] : undefined };
   },
   async kavita(inst) {
     const b = base(inst), enc = encodeURIComponent;
@@ -446,6 +446,13 @@ export async function ping(inst) {
 }
 const json = o => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
 // Returns a short message for the UI. Every action needs inst.controls to be on.
+// Containers Dockhand says have a newer image, matched to their names. Pending entries may be ids, names or objects.
+async function dockhandPending(b, H, env) {
+  const get = p => req(b + p, { headers: H }), list = v => (Array.isArray(v) ? v : Array.isArray(v?.containers) ? v.containers : Array.isArray(v?.data) ? v.data : []);
+  const [c, u] = await Promise.all([get(`/api/containers?env=${env}`), get(`/api/containers/pending-updates?env=${env}`).catch(() => [])]);
+  const items = Array.isArray(u) ? u : Array.isArray(u?.updates) ? u.updates : [], keys = new Set(items.flatMap(i => (typeof i === 'string' ? [i] : [i.id, i.containerId, i.containerName, i.name]).filter(Boolean)));
+  return list(c).map(x => { const id = x.id ?? x.Id, name = x.name || (x.Names?.[0] || '').replace(/^\//, '') || id; return { id, name, hit: keys.has(id) || keys.has(name) }; }).filter(x => x.hit).map(({ id, name }) => ({ id, name }));
+}
 export async function act(inst, id, key) {
   if (!inst.controls) throw new Error('Controls are turned off for this service');
   const b = base(inst), T = inst.type;
@@ -499,10 +506,25 @@ export async function act(inst, id, key) {
   }
   if (T === 'dockhand') {
     const H = { Accept: 'application/json', ...(inst.key ? { Authorization: 'Bearer ' + inst.key } : {}) };
+    const envIds = async () => { if (inst.env) return [inst.env]; const r = await req(`${b}/api/environments`, { headers: H }); return (Array.isArray(r) ? r : []).map(e => e.id).slice(0, 6); };
     if (key === 'check-updates') {
-      const envs = inst.env ? [{ id: inst.env }] : (await req(`${b}/api/environments`, { headers: H }));
-      for (const e of (Array.isArray(envs) ? envs : []).slice(0, 6)) await req(`${b}/api/containers/check-updates?env=${e.id}`, { method: 'POST', headers: H });
-      return 'Update check started';
+      const ids = await envIds();
+      for (const e of ids) await req(`${b}/api/containers/check-updates?env=${e}`, { method: 'POST', headers: H });
+      let found = [];
+      for (let n = 0; n < 5; n++) {
+        await new Promise(r => setTimeout(r, n ? 3000 : 1500));
+        const next = (await Promise.all(ids.map(e => dockhandPending(b, H, e)))).flat();
+        const same = next.length === found.length && next.every((c, i) => c.name === found[i].name); found = next;
+        if (found.length && same) break;
+      }
+      if (!found.length) return 'No updates found. If Dockhand is still checking, refresh in a minute.';
+      const names = found.map(c => c.name); return `${names.length} update${names.length === 1 ? '' : 's'} available: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}`;
+    }
+    if (key === 'update-all') {
+      const todo = (await Promise.all((await envIds()).map(async e => (await dockhandPending(b, H, e)).map(c => ({ ...c, env: e }))))).flat(), bad = [];
+      for (const c of todo) { try { await req(`${b}/api/containers/${encodeURIComponent(c.id)}/update?env=${c.env}`, { method: 'POST', headers: H, timeout: 60000 }); } catch { bad.push(c.name); } }
+      if (!todo.length) return 'Nothing to update';
+      return bad.length ? `Updated ${todo.length - bad.length}, failed: ${bad.join(', ')}` : `Updated ${todo.length} container${todo.length === 1 ? '' : 's'}`;
     }
     if (['start', 'stop', 'restart', 'update'].includes(key)) {
       const [env, ...rest] = String(id).split(':'), cid = rest.join(':');

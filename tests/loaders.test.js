@@ -193,13 +193,27 @@ describe('controls', () => {
     const rows = d.extra[0].rows; expect(rows.map(r => r.title)).toEqual(['db', 'old', 'web']); expect(rows[0].actions.map(a => a.key)).toEqual(['update', 'restart', 'stop']); expect(rows[1].actions.map(a => a.key)).toEqual(['start']);
     expect(rows.map(r => [r.right, r.pill])).toEqual([['running', 'ok'], ['stopped', 'bad'], ['running', 'ok']]);
     const f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f);
-    await act(on('dockhand'), '1:c2', 'update'); await act(on('dockhand', { env: '1' }), null, 'check-updates');
-    expect(calls(f)).toEqual(['POST http://h:1/api/containers/c2/update?env=1', 'POST http://h:1/api/containers/check-updates?env=1']); expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer K');
+    await act(on('dockhand'), '1:c2', 'update');
+    expect(calls(f)).toEqual(['POST http://h:1/api/containers/c2/update?env=1']); expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer K');
   });
   it('dockhand lists containers read-only without Controls, with status pills', async () => {
     const { d } = await run('dockhand', { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => u.includes('pending') ? [] : [{ id: 'a', name: 'a', state: 'running', health: 'unhealthy' }, { id: 'b', name: 'b', state: 'paused' }, { id: 'c', name: 'c', state: 'exited' }, { id: 'd', name: 'd', state: 'running' }] }, {});
     const rows = d.extra[0].rows; expect(rows.map(r => [r.title, r.right, r.pill])).toEqual([['a', 'unhealthy', 'warn'], ['b', 'paused', 'warn'], ['c', 'stopped', 'bad'], ['d', 'running', 'ok']]);
     expect(rows.every(r => !r.actions)).toBe(true); expect(d.controls).toBeUndefined();
+  });
+  it('dockhand shows update badges, an Update all button, and reports what a check found', async () => {
+    vi.useFakeTimers();
+    try {
+      const map = { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => (u.includes('pending') ? [{ id: 'c2' }, 'web'] : u.includes('check-updates') ? {} : [{ id: 'c1', name: 'web', state: 'running' }, { id: 'c2', name: 'db', state: 'running' }, { id: 'c3', name: 'old', state: 'running' }]) };
+      const { d } = await run('dockhand', map, { controls: true });
+      expect(d.extra[0].rows.filter(r => r.badge).map(r => r.title).sort()).toEqual(['db', 'web']);
+      expect(d.controls.map(c => c.label)).toEqual(['Check for updates', 'Update all (2)']);
+      let f = routed(map); vi.stubGlobal('fetch', f);
+      const p = act(on('dockhand'), null, 'check-updates'); await vi.advanceTimersByTimeAsync(20000);
+      expect(await p).toBe('2 updates available: web, db'); expect(calls(f).some(c => c.startsWith('POST') && c.includes('check-updates?env=1'))).toBe(true);
+      f = routed(map); vi.stubGlobal('fetch', f); await act(on('dockhand'), null, 'update-all');
+      expect(calls(f).filter(c => c.startsWith('POST'))).toEqual(['POST http://h:1/api/containers/c1/update?env=1', 'POST http://h:1/api/containers/c2/update?env=1']);
+    } finally { vi.useRealTimers(); }
   });
   it('tautulli terminate and prowlarr testall report', async () => {
     let f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f); await act(on('tautulli'), 'sid1', 'terminate'); expect(f.mock.calls[0][0]).toContain('cmd=terminate_session&session_id=sid1');

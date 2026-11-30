@@ -14,9 +14,9 @@ function rowEl(inst, row, ctx) {
   const run = (a, id) => async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, id, a.key, a.confirm)) === false) btn.disabled = false; };
   const btns = row.actions ? h('div', { class: 'acts' }, row.actions.map(a => h('button', { class: 'btn sm' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), onclick: run(a, row.id) }, a.label))) : null;
   const rt = 'rt' + (row.tone ? ' tone-' + row.tone : ''), lab = row.right ? (row.pill ? h('span', { class: 'chip pill pill-' + row.pill }, row.right) : h('span', { class: rt }, row.right)) : null;
-  const right = btns && lab ? h('div', { class: 'acts', style: { alignItems: 'center' } }, lab, btns) : btns || lab;
+  const right = btns && lab ? h('div', { class: 'acts', style: { alignItems: 'center' } }, ...(row.pill ? [btns, lab] : [lab, btns])) : btns || lab;
   return h('div', { class: 'item' }, hasPoster ? poster(inst, row, ctx) : null,
-    h('div', { class: 'tx' }, h('div', { class: 'ti', title: row.title }, row.title), row.sub ? h('div', { class: 'su' }, row.sub) : null,
+    h('div', { class: 'tx' }, h('div', { class: 'ti', title: row.title }, row.title), row.sub || row.badge ? h('div', { class: 'su' }, row.sub, row.badge ? h('span', { class: 'chip pill pill-acc' }, row.badge) : null) : null,
       row.progress != null ? h('div', { class: 'bar' }, h('i', { style: { width: Math.min(100, row.progress) + '%' } })) : null), right);
 }
 // The service's own warnings (e.g. an indexer it can't reach). Quiet when there are none.
