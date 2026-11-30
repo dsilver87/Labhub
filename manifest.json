@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Labhub",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "description": "A new-tab dashboard and popup with widgets and links for your self-hosted media and home stack.",
   "icons": {"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},
   "action": {"default_title":"Labhub","default_popup":"popup.html","default_icon":{"16":"icons/icon16.png","32":"icons/icon32.png"}},
