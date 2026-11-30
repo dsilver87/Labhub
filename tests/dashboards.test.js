@@ -141,7 +141,7 @@ describe('preset dashboards', () => {
     const st = base(), r = setPreset(st, 'media', true);
     expect(r.dashboards).toHaveLength(1); expect(r.dashboards[0].preset).toBe('media');
     expect(r.dashboards[0].layout.order).toEqual(['combined#upcoming', 's#stats', 'r#stats']);
-    expect(r.dashboards[0].layout.sizes['combined#upcoming']).toBe('L');
+    expect(r.dashboards[0].layout.sizes['combined#upcoming']).toBe('XL');
     expect(r.dashboards[0].layout.order).not.toContain('p');
     expect(r.instances.find(i => i.id === 's').views).toEqual(expect.arrayContaining(['combined', 'stats']));
     expect(st.dashboards).toHaveLength(0);
@@ -150,7 +150,7 @@ describe('preset dashboards', () => {
     const st = { instances: [mkI('s', 'sonarr'), mkI('r', 'radarr'), mkI('q', 'seerr'), mkI('n', 'nzbget'), mkI('b', 'sabnzbd'), mkI('w', 'prowlarr'), mkI('x', 'plex')], dashboards: [] }, r = setPreset(st, 'downloads', true);
     expect(r.dashboards[0].preset).toBe('downloads');
     expect(r.dashboards[0].layout.order).toEqual(['combined#search', 'q', 's#queue', 'r#queue', 'n', 'b', 'w']);
-    expect(r.dashboards[0].layout.sizes['combined#search']).toBe('L');
+    expect(r.dashboards[0].layout.sizes['combined#search']).toBe('XL');
     expect(r.instances.find(i => i.id === 's').views).toContain('queue');
     const m = setPreset(st, 'media', true).dashboards[0].layout.order; expect(m).toContain('x'); for (const id of ['q', 'n', 'b', 'w', 's#queue']) expect(m).not.toContain(id);
     expect(groupOf({ type: 'nzbget' })).toBe('downloads'); expect(groupOf({ type: 'sonarr' })).toBe('media'); expect(grp(st.instances).map(g => [g.key, g.items.map(i => i.type)])).toEqual([['media', ['sonarr', 'radarr', 'plex']], ['downloads', ['seerr', 'nzbget', 'sabnzbd', 'prowlarr']]]);
@@ -165,7 +165,7 @@ describe('preset dashboards', () => {
     const st = { ...base(), dashboards: [] }; st.dashboards = setPreset(st, 'media', true).dashboards;
     const stale = { ...st.dashboards[0], layout: { order: ['s#queue', 'r#queue', 'combined#upcoming'], hidden: [], sizes: {} } }, before = JSON.stringify(stale);
     const r = resetPreset(st, stale);
-    expect(r.layout.order).toEqual(['combined#upcoming', 's#stats', 'r#stats']); expect(r.layout.sizes['combined#upcoming']).toBe('L');
+    expect(r.layout.order).toEqual(['combined#upcoming', 's#stats', 'r#stats']); expect(r.layout.sizes['combined#upcoming']).toBe('XL');
     expect(JSON.stringify(stale)).toBe(before); expect(resetPreset(st, { id: 'x', name: 'Mine' })).toBe(null);
   });
   it('keeps ready-made dashboards in preset order with your own after them', () => {

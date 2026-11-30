@@ -12,7 +12,7 @@ describe('layout', () => {
   });
   it('size, hide, show, visible', () => {
     let l = L.normalise(null, ['a', 'b']);
-    l = L.setSize(l, 'a', 'L'); expect(l.sizes.a).toBe('L'); expect(L.setSize(l, 'a', 'XL')).toBe(l);
+    l = L.setSize(l, 'a', 'L'); expect(l.sizes.a).toBe('L'); expect(L.setSize(l, 'a', 'XXL')).toBe(l);
     l = L.hide(l, 'b'); expect(L.visible(l)).toEqual(['a']); expect(L.hide(l, 'b').hidden).toEqual(['b']);
     l = L.show(l, 'b'); expect(L.visible(l)).toEqual(['a', 'b']);
   });

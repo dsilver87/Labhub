@@ -145,7 +145,7 @@ function heightCard(app) {
       [...presets, ['custom', 'Custom…']].map(([v, t]) => h('option', { value: v, selected: (custom ? 'custom' : cur) == v ? true : null }, t)));
     return row(label, h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, sel, num, custom ? h('span', { class: 'sm muted' }, 'px') : null), null);
   };
-  return h('div', { class: 'card' }, h('h3', {}, 'Widget height'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'How widgets line up on a dashboard. Width is still S, M or L in Edit layout. Limits are ignored while you edit a layout. A height you drag out on a widget in Edit layout overrides them for that widget.'),
+  return h('div', { class: 'card' }, h('h3', {}, 'Widget height'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'How widgets line up on a dashboard. Width is still S, M, L or XL in Edit layout. Limits are ignored while you edit a layout. A height you drag out on a widget in Edit layout overrides them for that widget.'),
     h('div', { class: 'lt' }, 'Layout'),
     h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Layout' }, MODES.map(([v, t, d]) =>
       h('div', { class: 'opt' + ((s.heightMode === 'stretch' ? 'stretch' : 'stack') === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': (s.heightMode === 'stretch' ? 'stretch' : 'stack') === v, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },

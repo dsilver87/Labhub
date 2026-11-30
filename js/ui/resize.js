@@ -1,10 +1,10 @@
-// Edit layout: drag a widget's bottom edge to set its height (it snaps level with neighbours), or its right edge to pick S, M or L.
+// Edit layout: drag a widget's bottom edge to set its height (it snaps level with neighbours), or its right edge to pick S, M, L or XL.
 import { h } from './dom.js';
 import { snapHeight, sizeFromWidth } from '../lib/heights.js';
 
 export function addHandles(el, grid, { height, size }) {
   const bottom = h('div', { class: 'rz rz-b', role: 'separator', 'aria-orientation': 'horizontal', 'aria-label': 'Widget height. Arrow keys change it, Delete makes it automatic.', title: 'Drag to set the height. Double-click for automatic.', tabindex: 0 });
-  const right = h('div', { class: 'rz rz-r', 'aria-hidden': 'true', title: 'Drag to change the width (S, M or L)' });
+  const right = h('div', { class: 'rz rz-r', 'aria-hidden': 'true', title: 'Drag to change the width (S, M, L or XL)' });
   const drag = (handle, start) => handle.addEventListener('pointerdown', e => {
     if (e.button) return; e.preventDefault(); e.stopPropagation(); handle.setPointerCapture(e.pointerId);
     const { move, end } = start(e); el.classList.add('resizing');
@@ -19,8 +19,8 @@ export function addHandles(el, grid, { height, size }) {
       end: () => { if (moved) height(Math.round(cur)); else { if (!was) el.classList.remove('fixed'); el.style.height = prev; } } };
   });
   drag(right, e0 => {
-    const r = el.getBoundingClientRect(), gw = grid.getBoundingClientRect().width, was = ['S', 'M', 'L'].find(s => el.classList.contains(s)); let cur = was;
-    return { move: e => { const s = sizeFromWidth(r.width + e.clientX - e0.clientX, gw); if (s !== cur) { el.classList.remove('S', 'M', 'L'); el.classList.add(s); cur = s; } }, end: () => { if (cur !== was) size(cur); } };
+    const r = el.getBoundingClientRect(), gw = grid.getBoundingClientRect().width, was = ['S', 'M', 'L', 'XL'].find(s => el.classList.contains(s)); let cur = was;
+    return { move: e => { const s = sizeFromWidth(r.width + e.clientX - e0.clientX, gw); if (s !== cur) { el.classList.remove('S', 'M', 'L', 'XL'); el.classList.add(s); cur = s; } }, end: () => { if (cur !== was) size(cur); } };
   });
   bottom.addEventListener('dblclick', () => height(0));
   bottom.addEventListener('keydown', e => {

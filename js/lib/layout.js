@@ -1,4 +1,4 @@
-export const SIZES = ['S', 'M', 'L'];
+export const SIZES = ['S', 'M', 'L', 'XL'];
 export const emptyLayout = () => ({ order: [], hidden: [], sizes: {}, heights: {} });
 // A height set by dragging a widget's bottom edge, in px. Missing means automatic.
 const keepHeights = (l, order) => { const out = {}; for (const id of order) { const n = Math.round(Number(l?.heights?.[id])); if (Number.isFinite(n) && n >= 100) out[id] = Math.min(3000, n); } return out; };

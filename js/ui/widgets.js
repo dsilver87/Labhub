@@ -124,7 +124,7 @@ export function filterUpcoming(rows, kind = 'both', days = 0, now = Date.now()) 
 function dayChip(r) { return r.right || ''; }
 // One widget for several Sonarr/Radarr services: List or Posters, chosen in the header and remembered.
 export function combinedEl(sources, ctx, wid) {
-  const size = ctx.layout.sizes[wid] || 'L', mode = ctx.settings.upcomingMode === 'posters' ? 'posters' : 'list';
+  const size = ctx.layout.sizes[wid] || 'XL', mode = ctx.settings.upcomingMode === 'posters' ? 'posters' : 'list';
   const merged = mergeUpcoming(sources, ctx.cache), errors = merged.errors;
   const kind = ['sonarr', 'radarr'].includes(ctx.settings.upcomingKind) ? ctx.settings.upcomingKind : 'both';
   const days = DAY_CHOICES.includes(ctx.settings.upcomingDays) ? ctx.settings.upcomingDays : 0;

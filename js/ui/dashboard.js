@@ -67,7 +67,7 @@ export function createDashboard(app) {
   function toolbar() {
     const t = h('div', { class: 'toolbar' + (editing ? ' editing' : '') });
     const d = curDash();
-    if (editing) t.append(...[h('b', {}, d ? `Editing ${d.name}` : 'Editing All'), h('span', { class: 'grow sm' }, d ? 'Drag to reorder · S, M, L to resize · the cross removes a widget from this dashboard only' : 'Drag to reorder · S, M, L to resize · eye to hide'),
+    if (editing) t.append(...[h('b', {}, d ? `Editing ${d.name}` : 'Editing All'), h('span', { class: 'grow sm' }, d ? 'Drag to reorder · S, M, L, XL to resize · the cross removes a widget from this dashboard only' : 'Drag to reorder · S, M, L, XL to resize · eye to hide'),
       d && !presetOf(d) ? h('button', { class: 'btn', onclick: async () => { const n = (prompt('Rename dashboard', d.name) || '').trim().slice(0, 30); if (n) { d.name = n; await saveState(app.state); render(); } } }, 'Rename') : null,
       d && !presetOf(d) ? h('button', { class: 'btn danger', onclick: async () => { if (!confirm(`Delete the ${d.name} dashboard? Your services and widgets are not affected.`)) return; app.state.dashboards = allDashes().filter(x => x.id !== d.id); app.state.settings.lastDash = 'all'; editing = false; draft = null; await saveState(app.state); render(); } }, 'Delete dashboard') : null,
       d && presetOf(d) ? h('button', { class: 'btn', onclick: async () => {

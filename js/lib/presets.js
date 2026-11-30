@@ -39,11 +39,11 @@ export function presetLayout(preset, instances) {
     const arr = instances.filter(i => ARR.includes(i.type) && items.some(it => it.id === `${i.id}#stats`));
     const lead = [...(has('combined#upcoming') ? ['combined#upcoming'] : []), ...arr.map(i => `${i.id}#stats`)];
     order = [...lead, ...items.filter(it => matches(it) && !it.combined && !ARR.includes(it.inst.type) && !DL.includes(it.inst.type) && (it.link || !extra.has(it.id))).map(it => it.id)];
-    for (const id of lead) sizes[id] = id === 'combined#upcoming' ? 'L' : 'M';
+    for (const id of lead) sizes[id] = id === 'combined#upcoming' ? 'XL' : 'M';
   } else if (preset.key === 'downloads') {
     const one = types => items.filter(it => !it.combined && !it.link && types.includes(it.inst.type) && !extra.has(it.id)).map(it => it.id);
     order = [...(has('combined#search') ? ['combined#search'] : []), ...one(['seerr']), ...instances.filter(i => ARR.includes(i.type)).map(i => `${i.id}#queue`).filter(has), ...one(['nzbget', 'sabnzbd']), ...one(['prowlarr']), ...items.filter(it => it.link && groupOf(it.inst) === 'downloads').map(it => it.id)];
-    if (order.includes('combined#search')) sizes['combined#search'] = 'L';
+    if (order.includes('combined#search')) sizes['combined#search'] = 'XL';
   } else order = items.filter(it => matches(it) && (it.combined || it.link || !extra.has(it.id))).map(it => it.id);
   return dashLayout({ order, hidden: [], sizes }, instances);
 }

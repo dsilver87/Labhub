@@ -16,7 +16,7 @@ const updatesView = { key: 'updates', label: 'Updates', size: 'M', pick: d => { 
 const COMBINED = 'combined', COMBINED_ID = 'combined#upcoming', COMBINED_TITLE = 'Upcoming · Sonarr + Radarr';
 export const SEARCH = 'search', SEARCH_ID = 'combined#search', SEARCH_TITLE = 'Search and add';
 const searchView = { key: SEARCH, label: SEARCH_TITLE, size: 'M', pick: () => ({}) };
-const arr = [main('upcoming', 'Upcoming'), extra0('queue', 'Queue'), stats, { key: COMBINED, label: 'Upcoming (Sonarr + Radarr)', size: 'L', pick: d => ({ rows: d.rows }) }, searchView];
+const arr = [main('upcoming', 'Upcoming'), extra0('queue', 'Queue'), stats, { key: COMBINED, label: 'Upcoming (Sonarr + Radarr)', size: 'XL', pick: d => ({ rows: d.rows }) }, searchView];
 const dl = [main('queue', 'Queue', true), stats];
 export const VIEWS = {
   sonarr: arr, radarr: arr, nzbget: dl, sabnzbd: dl,

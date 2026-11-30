@@ -15,7 +15,7 @@ describe('resizing by the edges', () => {
   it('snaps to a neighbour only when close, and clamps', () => {
     expect(snapHeight(300, [310, 500])).toBe(310); expect(snapHeight(300, [330])).toBe(300); expect(snapHeight(20)).toBe(100); expect(snapHeight(9999)).toBe(3000); expect(snapHeight(305, [300, 308])).toBe(308);
   });
-  it('picks S, M or L from the dragged width', () => { expect(sizeFromWidth(400, 1200)).toBe('S'); expect(sizeFromWidth(590, 1200)).toBe('M'); expect(sizeFromWidth(1100, 1200)).toBe('L'); expect(sizeFromWidth(950, 1200)).toBe('L'); });
+  it('picks S, M, L or XL from the dragged width', () => { expect(sizeFromWidth(400, 1200)).toBe('S'); expect(sizeFromWidth(590, 1200)).toBe('M'); expect(sizeFromWidth(1100, 1200)).toBe('XL'); expect(sizeFromWidth(950, 1200)).toBe('L'); expect(sizeFromWidth(1020, 1200)).toBe('XL'); });
 });
 describe('widget heights in a layout', () => {
   it('keeps valid heights, drops bad ones and ones for missing widgets', () => {

@@ -20,8 +20,8 @@ export function snapHeight(h, targets = [], tol = 12) {
   for (const t of targets) if (t >= MIN_PX && t <= MAX_PX && Math.abs(t - v) <= tol && (best === null || Math.abs(t - v) < Math.abs(best - v))) best = t;
   return Math.round(best ?? v);
 }
-// Dragging the right edge: the widget width as a share of the grid picks S (4/12), M (6/12) or L (12/12).
+// Dragging the right edge: the widget width as a share of the grid picks S (4/12), M (6/12), L (8/12) or XL (12/12).
 export function sizeFromWidth(w, gridW) {
   const f = w / (gridW || 1);
-  return [['S', 1 / 3], ['M', 1 / 2], ['L', 1]].reduce((a, b) => Math.abs(b[1] - f) < Math.abs(a[1] - f) ? b : a)[0];
+  return [['S', 1 / 3], ['M', 1 / 2], ['L', 2 / 3], ['XL', 1]].reduce((a, b) => Math.abs(b[1] - f) < Math.abs(a[1] - f) ? b : a)[0];
 }
