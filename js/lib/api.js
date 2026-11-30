@@ -374,7 +374,7 @@ const L = {
     const mbps = n => (n === null ? '–' : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10));
     const live = k => { const v = num(wan?.[k] ?? www?.[k]); return v === null ? null : (v * 8) / 1e6; };
     const hasNet = !!(www || wan), speed = num(down) > 0;
-    const liveDown = speed ? null : live('rx_bytes-r'), liveUp = speed ? null : live('tx_bytes-r'), usingLive = liveDown !== null || liveUp !== null;
+    const rxl = live('rx_bytes-r'), txl = live('tx_bytes-r'), liveDown = speed ? null : rxl, liveUp = speed ? null : txl, usingLive = liveDown !== null || liveUp !== null;
     const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
     const internet = !hasNet ? { stats: [{ k: 'Status', v: '–' }], foot: 'Internet details could not be read. Run diagnostics for this service.', health: [], speed: false }
       : { stats: [{ k: 'Status', v: ok ? 'Online' : st === 'warning' ? 'Degraded' : 'Offline', tone: ok ? 'ok' : st === 'warning' ? 'warn' : 'bad' },
@@ -382,13 +382,17 @@ const L = {
         foot: [wan?.isp_name, wan?.wan_ip, speed ? 'speed test ' + (last ? ago(last * 1000) : 'result') : usingLive ? 'no speed test result yet, showing live traffic' : 'no speed test result yet'].filter(Boolean).join(' · '),
         health: ok ? [] : [{ source: 'internet', type: st === 'warning' ? 'warning' : 'error', message: st === 'warning' ? 'Internet is degraded' : 'Internet is down' }], speed,
         src: `health ${num(hDown) ?? '–'}/${num(hUp) ?? '–'} Mbps${hLast ? ', ' + ago(hLast * 1000) : ''}; device ${ds ? `${num(ds.xput_download) ?? '–'}/${num(ds.xput_upload) ?? '–'} Mbps${dLast ? ', ' + ago(dLast * 1000) : ''}` : 'no speedtest-status'}` };
+    const lat = [pick('latency'), ping].map(num).find(v => v > 0) ?? null;
+    const traffic = !hasNet ? { stats: [{ k: 'Status', v: '–' }], foot: 'Internet details could not be read. Run diagnostics for this service.' }
+      : { stats: [{ k: 'Status', v: internet.stats[0].v, tone: internet.stats[0].tone }, { k: 'Down now', v: mbps(rxl) }, { k: 'Up now', v: mbps(txl) }, { k: 'Ping', v: lat === null ? '–' : Math.round(lat) + ' ms' }],
+        foot: [wan?.isp_name, wan?.wan_ip, rxl === null && txl === null ? 'live traffic is not reported by this console' : 'live Mbps at the last refresh'].filter(Boolean).join(' · ') };
     const gw = D.find(d => /gateway/i.test(JSON.stringify(d.features || [])) || /^(udm|ucg|uxg|ugw|usg)/i.test(d.model || ''));
     const network = { stats: [{ k: 'Clients', v: total }, { k: 'Wi-Fi', v: wifi }, { k: 'Wired', v: wired }, { k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }],
       foot: [site.name, gw?.model, bad.length ? `${bad.length} offline` : '', upd ? `${upd} firmware update${upd > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') };
     const health = [...bad.map(d => ({ source: 'devices', type: 'warning', message: `${nm(d)} is ${pretty(d.state)}` })), ...internet.health];
     return { badge: bad.length + (hasNet && !ok ? 1 : 0), listTitle: 'Devices', rows, health,
       stats: [{ k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }, { k: 'Clients', v: total }, { k: 'Internet', v: hasNet ? internet.stats[0].v : '–', tone: hasNet ? internet.stats[0].tone : undefined }, ...(upd ? [{ k: 'Updates', v: upd, tone: 'warn' }] : [])],
-      extra: [{ title: 'Clients', rows: clientRows }], clientStats: [{ k: 'Clients', v: total }, { k: 'Wired', v: wired }, { k: 'Wireless', v: wifi }], internet, network, foot: upd ? `${upd} firmware update${upd > 1 ? 's' : ''} available` : '' };
+      extra: [{ title: 'Clients', rows: clientRows }], clientStats: [{ k: 'Clients', v: total }, { k: 'Wired', v: wired }, { k: 'Wireless', v: wifi }], internet, network, traffic, foot: upd ? `${upd} firmware update${upd > 1 ? 's' : ''} available` : '' };
   },
   async 'pi-hole'(inst) {
     const b = base(inst), v5 = !!(inst.key && !inst.pass);

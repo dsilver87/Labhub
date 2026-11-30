@@ -107,6 +107,16 @@ describe('unifi', () => {
     expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down Mbps', '487'], ['Up Mbps', '39'], ['Ping', '11 ms']]); expect(d.internet.speed).toBe(true); expect(d.internet.foot).toContain('3 min ago');
     expect(d.internet.src).toMatch(/health 0\/0.*device 487.2\/38.9/);
   });
+  it('Traffic shows live Mbps even when a speed test result exists', async () => {
+    const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] },
+      '/stat/health': { data: [{ subsystem: 'wan', status: 'ok', isp_name: 'ISP', wan_ip: '1.2.3.4', 'rx_bytes-r': 2500000, 'tx_bytes-r': 125000 }, { subsystem: 'www', status: 'ok', xput_down: 900, xput_up: 100, speedtest_ping: 8, latency: 3, speedtest_lastrun: Math.floor(Date.now() / 1000) }] } });
+    expect(d.internet.stats.map(x => x.v)).toEqual(['Online', '900', '100', '8 ms']); expect(d.traffic.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down now', '20'], ['Up now', '1'], ['Ping', '3 ms']]);
+    expect(d.traffic.foot).toContain('live Mbps');
+  });
+  it('Traffic says so when the console reports no live traffic', async () => {
+    const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] }, '/stat/health': { data: [{ subsystem: 'www', status: 'ok' }] } });
+    expect(d.traffic.stats.slice(1, 3).map(x => x.v)).toEqual(['–', '–']); expect(d.traffic.foot).toContain('not reported');
+  });
   it('builds the Network widget tiles', async () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': { data: [{ id: 'S1', name: 'Home', internalReference: 'default' }] }, '/devices': { data: [{ id: 'g', name: 'GW', model: 'UDM-Pro', state: 'ONLINE', features: ['gateway'] }, { id: 'a', name: 'AP', state: 'OFFLINE', firmwareUpdatable: true }] },
       '/clients': { totalCount: 3, data: [{ id: 'c', type: 'WIRELESS' }, { id: 'd', type: 'WIRED' }, { id: 'e', type: 'WIRELESS' }] } });
