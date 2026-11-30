@@ -9,7 +9,7 @@ Chrome, Edge and Firefox extension (Manifest V3) that replaces the new tab with 
 - **Search and add.** Add a series or movie to Sonarr or Radarr, request it in Seerr, or search your indexers through Prowlarr, with remembered or pinned defaults.
 - **Controls (opt in per service).** Approve requests, pause downloads, restart or update Docker containers, toggle Home Assistant entities, pause Pi-hole and more.
 - **Long lists with filters.** Dockhand containers, Nginx Proxy Manager hosts and Grimmory series scroll and filter by status and name.
-- **Find, popup and badge.** `Ctrl K` finds dashboards, services and settings. The toolbar popup links to each dashboard and service, and a badge can show a service's count.
+- **Find, popup and badge.** `Ctrl K` finds dashboards, services and settings. The toolbar popup has an Open Labhub button and links to each service, and a badge can show a service's count.
 - **Backup.** Export and import your setup as JSON, with keys encrypted by a passphrase if you include them.
 
 **Services:** Sonarr, Radarr, Prowlarr, Bazarr, Seerr (and Overseerr, Jellyseerr), SABnzbd, NZBGet, Plex, Jellyfin, Tautulli, Kavita, Audiobookshelf, Grimmory, Dockhand, Home Assistant, Proxmox, Synology DSM, Pi-hole, UniFi, Unraid, Uptime Kuma, Tailscale, Immich, Nginx Proxy Manager, and custom link tiles. Where to find each service's key or login, and what its widget shows, is in the in-app User guide (cog menu → User guide).
