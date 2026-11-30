@@ -74,7 +74,7 @@ export function instancePage(app, id) {
     const grid = h('div', { class: 'form' },
       row('Instance name', f('name', { placeholder: svc.name }), 'Shown in the sidebar and on the widget. Handy when you run two of the same service.'),
       row('Service type', h('input', { class: 'field', value: svc.name, disabled: true })),
-      ...row('Address (local)', addressBox(), 'Used for widgets and as the link. Hosts are managed under Settings → General.'),
+      ...row('Address (local)', addressBox(), 'Used for widgets and as the link. Hosts are managed under Settings → Services.'),
       row('External URL', f('extUrl', { placeholder: 'https://' + svc.name.toLowerCase().replace(/[^a-z0-9]/g, '') + '.example.com (optional)' }), 'If set, links open this address instead.'));
     const auth = svc.auth;
     if (auth === 'apikey' || auth === 'token' || auth === 'bearer' || auth === 'pve' || auth === 'pihole')
@@ -149,41 +149,41 @@ function heightCard(app) {
     h('div', { class: 'lt' }, 'Layout'),
     h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Layout' }, MODES.map(([v, t, d]) =>
       h('div', { class: 'opt' + ((s.heightMode === 'stretch' ? 'stretch' : 'stack') === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': (s.heightMode === 'stretch' ? 'stretch' : 'stack') === v, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },
-        onclick: async () => { s.heightMode = v; await save(); app.go('#/settings'); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))),
+        onclick: async () => { s.heightMode = v; await save(); app.go(location.hash || '#/settings'); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))),
     h('div', { class: 'form' }, ...limit('minH', MIN_PRESETS, 'Minimum height', 'Minimum height'), ...limit('maxH', MAX_PRESETS, 'Maximum height', 'Maximum height')),
     h('div', { class: 'sm muted', style: { margin: 0 } }, 'Short widgets grow to the minimum. Taller ones stop at the maximum and scroll inside. If they clash, the maximum wins. Set both to the same value for fixed-height widgets.'));
 }
 
-export function generalPage(app, servicesCard) {
+export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup']];
+export function generalPage(app, servicesCard, tab = 'services') {
   const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
   const styles = [['logo', 'Logo · original colours'], ['logo-cyan', 'Logo · cyan'], ['mono', 'Monogram · brand colours'], ['mono-cyan', 'Monogram · cyan']];
   const sample = { type: 'sonarr' };
-  return h('div', { class: 'page' }, h('h2', {}, 'General'),
-    h('div', { class: 'card' }, h('h3', {}, 'Appearance'),
+  const appearance = h('div', { class: 'card' }, h('h3', {}, 'Appearance'),
       h('div', { class: 'form' }, ...row('Theme', h('select', { class: 'field', onchange: async e => { s.theme = e.target.value; applyTheme(s.theme); await save(); } }, [['system', 'System (default)'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => h('option', { value: v, selected: s.theme === v ? true : null }, t))))),
       h('div', {}, h('div', { class: 'sm muted', style: { marginBottom: '6px' } }, 'Service icon style'),
-        h('div', { class: 'opts', role: 'radiogroup' }, styles.map(([v, t]) => h('div', { class: 'opt' + (s.iconStyle === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': s.iconStyle === v, onclick: async () => { s.iconStyle = v; await save(); app.go('#/settings'); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); } }, icon(sample, v, 24), icon({ type: 'plex' }, v, 24), icon({ type: 'custom', name: 'Gx' }, v, 24), h('span', {}, t))))),
+        h('div', { class: 'opts', role: 'radiogroup' }, styles.map(([v, t]) => h('div', { class: 'opt' + (s.iconStyle === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': s.iconStyle === v, onclick: async () => { s.iconStyle = v; await save(); stay(); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); } }, icon(sample, v, 24), icon({ type: 'plex' }, v, 24), icon({ type: 'custom', name: 'Gx' }, v, 24), h('span', {}, t))))),
       h('div', {}, h('div', { class: 'sm muted', style: { marginBottom: '6px' } }, 'Extension icon'),
         h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Extension icon' }, APP_ICONS.map(({ key, name }) => h('div', { class: 'opt' + (appIconKey(s) === key ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': appIconKey(s) === key, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },
-          onclick: async () => { s.appIcon = key; setAppIcon(s); refreshAppIcons(); await save(); app.go('#/settings'); } }, h('img', { src: `icons/app/${key}-48.png`, width: 32, height: 32, alt: '' }), h('span', {}, name)))))),
-    heightCard(app),
-    h('div', { class: 'card' }, h('h3', {}, 'Behaviour'),
+          onclick: async () => { s.appIcon = key; setAppIcon(s); refreshAppIcons(); await save(); stay(); } }, h('img', { src: `icons/app/${key}-48.png`, width: 32, height: 32, alt: '' }), h('span', {}, name))))));
+  const behaviour = h('div', { class: 'card' }, h('h3', {}, 'Behaviour'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.openInNewTab ? true : null, onchange: async e => { s.openInNewTab = e.target.checked; await save(); } }), 'Open service links in a new tab'),
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.demo ? true : null, onchange: async e => { s.demo = e.target.checked; await save(); app.go('#/'); } }), 'Demo mode (show sample data instead of calling your servers)')),
-    hostsCard(app),
-    h('div', { class: 'card' }, h('h3', {}, 'Services layout'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'How services are grouped and ordered in the sidebar, toolbar popup and Settings.'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.demo ? true : null, onchange: async e => { s.demo = e.target.checked; await save(); app.go('#/'); } }), 'Demo mode (show sample data instead of calling your servers)'));
+  const layoutCard = h('div', { class: 'card' }, h('h3', {}, 'Services layout'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'How services are grouped and ordered in the sidebar, toolbar popup and Settings.'),
       h('div', { class: 'lt' }, 'Grouping'),
       h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Grouping' }, [[false, 'All together', 'One list.'], [true, 'Split into groups', 'Media, Infrastructure, Acquire and Other, each foldable. Custom links choose their group in their own settings.']].map(([v, t, d]) =>
         h('div', { class: 'opt' + (!!s.groupServices === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': !!s.groupServices === v, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },
-          onclick: async () => { s.groupServices = v; await save(); app.go('#/settings'); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))),
+          onclick: async () => { s.groupServices = v; await save(); stay(); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))),
       h('div', { class: 'lt', style: { marginTop: '4px' } }, 'Order'),
       h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Order' }, [['alpha', 'Alphabetical', 'By name, A to Z' + (s.groupServices ? ', within each group.' : '.')], ['custom', 'Custom', 'Drag services into your own order in the Services list below.']].map(([v, t, d]) =>
         h('div', { class: 'opt' + ((s.serviceOrder || 'alpha') === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': (s.serviceOrder || 'alpha') === v, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },
-          onclick: async () => { s.serviceOrder = v; if (v === 'custom' && !s.customOrderSet) { app.state.popupOrder = orderedServices(app.state.instances, { serviceOrder: 'alpha' }).map(i => i.id); s.customOrderSet = true; } await save(); app.go('#/settings'); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d)))))),
-    servicesCard,
-    dashboardsCard(app),
-    popupCard(app),
-    h('div', { class: 'card' }, h('h3', {}, 'Your data'), h('div', { class: 'sm muted' }, 'Everything is stored in this browser. Move it between browsers with a backup.'), h('div', {}, h('a', { href: '#/backup' }, 'Back up or move your setup →'))));
+          onclick: async () => { s.serviceOrder = v; if (v === 'custom' && !s.customOrderSet) { app.state.popupOrder = orderedServices(app.state.instances, { serviceOrder: 'alpha' }).map(i => i.id); s.customOrderSet = true; } await save(); stay(); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))));
+  const go = app.go, stay = () => go(location.hash || '#/settings');
+  const cards = { services: () => [servicesCard(), layoutCard, hostsCard(app)], dashboards: () => [dashboardsCard(app), heightCard(app)], look: () => [appearance, behaviour], popup: () => [popupCard(app)] };
+  const cur = cards[tab] ? tab : 'services';
+  return h('div', { class: 'page' }, h('h2', {}, 'Settings'),
+    h('nav', { class: 'tabs', 'aria-label': 'Settings sections' }, ...SET_TABS.map(([k, t]) => h('a', { href: '#/settings/' + k, class: k === cur ? 'on' : '', 'aria-current': k === cur ? 'page' : null }, t)), h('a', { href: '#/backup' }, 'Backup')),
+    ...cards[cur]());
 }
 
 function iconPicker(inst) {

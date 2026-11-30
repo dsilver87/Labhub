@@ -9,7 +9,7 @@ import { presetOf, groupServices } from '../lib/presets.js';
 import { allShown, fallbackDash, startDash } from '../lib/views.js';
 import { createJump, isMac } from './jump.js';
 import { applyTheme } from '../lib/theme.js';
-import { instancePage, generalPage, backupPage } from './settings.js';
+import { instancePage, generalPage, backupPage, SET_TABS } from './settings.js';
 import { installA11y } from './a11y.js';
 import { guidePage, whatsNewPage, openAbout } from './pages.js';
 import { diagPage } from './diag.js';
@@ -92,7 +92,7 @@ async function route() {
   toolbarSlot.replaceChildren(); let page, title;
   if (parts[0] === 'd') { s.lastDash = (app.state.dashboards || []).some(d => d.id === parts[1] && !d.hidden) ? parts[1] : fallbackDash(app.state); await saveState(app.state); location.replace('#/'); return; }
   if (!parts.length) { cur = createDashboard(app); page = cur.el; title = 'Dashboard'; }
-  else if (parts[0] === 'settings') { title = 'Settings'; page = h('div', { class: 'scroll' }, parts[1] ? instancePage(app, parts[1]) : generalPage(app, settingsList())); }
+  else if (parts[0] === 'settings') { title = 'Settings'; page = h('div', { class: 'scroll' }, parts[1] && !SET_TABS.some(t => t[0] === parts[1]) ? instancePage(app, parts[1]) : generalPage(app, settingsList, parts[1])); }
   else if (parts[0] === 'diagnostics') { title = 'Diagnostics'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1])); }
   else if (parts[0] === 'backup') { title = 'Backup'; page = h('div', { class: 'scroll' }, backupPage(app)); }
   else if (parts[0] === 'guide') { title = 'User guide'; page = h('div', { class: 'scroll' }, guidePage(parts[1])); }
