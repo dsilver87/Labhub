@@ -1,5 +1,6 @@
-export const VERSION = '0.39.0';
+export const VERSION = '0.40.0';
 export const CHANGELOG = [
+  { version: '0.40.0', date: '2026-11-30', title: 'Even widget rows', items: ['Widgets in the same row now match the height of the tallest one, so a row of small widgets lines up. The Updated line stays at the bottom of each widget.'] },
   { version: '0.39.0', date: '2026-11-30', title: 'UniFi setup fixes', items: ['The UniFi key hint and the guide now point to Network → Integrations → Create New API Key. The old path (Settings → Control Plane) was wrong.', 'New UniFi services default to HTTPS, which UniFi OS needs. HTTP could never connect.'] },
   { version: '0.38.0', date: '2026-11-30', title: 'Ready-made dashboards are fixed', items: ['Media, Infrastructure, Acquire and Other no longer have Rename or Delete in Edit layout. Hide them under Settings → General → Dashboards instead. They keep Reset to preset.', 'Your own dashboards keep Rename and Delete.'] },
   { version: '0.37.0', date: '2026-11-30', title: 'Synology updates', items: ['The Synology widget now shows when a DSM update is available and which installed packages have an update, in an Updates list and an Updates count.', 'Choose what to show under the service\'s settings: DSM updates, package updates, or both. Both are on by default.', 'Needs an administrators-group user. Checked at most once an hour, and nothing is shown if the account cannot read them.'] },
