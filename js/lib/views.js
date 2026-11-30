@@ -29,6 +29,7 @@ export const VIEWS = {
   unraid: [main('disks', 'Disks'), stats], 'uptime-kuma': [main('monitors', 'Monitors'), stats], tailscale: [main('devices', 'Devices'), stats], immich: [main('libraries', 'Libraries'), stats],
   'nginx-proxy-manager': [main('hosts', 'Proxy hosts'), extra0('certificates', 'Certificates'), stats],
   unifi: [main('devices', 'Devices'), { key: 'clients', label: 'Clients', pick: d => ({ stats: d.clientStats, rows: d.extra?.[0]?.rows || [], listTitle: 'Clients' }) },
+    { key: 'network', label: 'Network', size: 'S', pick: d => ({ stats: d.network?.stats, foot: d.network?.foot }) },
     { key: 'internet', label: 'Internet', size: 'S', pick: d => ({ stats: d.internet?.stats, foot: d.internet?.foot, health: d.internet?.health }) }, stats],
   'pi-hole': [{ ...stats, pick: d => ({ stats: d.stats, foot: d.foot, controls: d.controls }) }]
 };

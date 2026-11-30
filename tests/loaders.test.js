@@ -92,6 +92,18 @@ describe('unifi', () => {
     expect(d.internet.stats.map(x => x.v)).toEqual(['Online', '912', '41', '9 ms']); expect(d.internet.foot).toContain('2 h ago'); expect(d.internet.speed).toBe(true);
     expect(d.health.map(h => h.source)).toEqual(['devices']);
   });
+  it('shows dashes, not zeros, when the gateway has no speed test result, and uses live traffic and latency', async () => {
+    const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] },
+      '/stat/health': { data: [{ subsystem: 'wan', status: 'ok', isp_name: 'ISP', 'rx_bytes-r': 12500000, 'tx_bytes-r': 625000 }, { subsystem: 'www', status: 'ok', xput_down: 0, xput_up: 0, speedtest_ping: 0, latency: 14 }] } });
+    expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down now', '100'], ['Up now', '5'], ['Ping', '14 ms']]); expect(d.internet.speed).toBe(false); expect(d.internet.foot).toContain('live traffic');
+    const none = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] }, '/stat/health': { data: [{ subsystem: 'www', status: 'ok', xput_down: 0, xput_up: 0, speedtest_ping: 0 }] } });
+    expect(none.d.internet.stats.map(x => x.v)).toEqual(['Online', '–', '–', '–']); expect(none.d.internet.foot).toBe('no speed test result yet');
+  });
+  it('builds the Network widget tiles', async () => {
+    const { d } = await run('unifi', { '/integration/v1/sites?': { data: [{ id: 'S1', name: 'Home', internalReference: 'default' }] }, '/devices': { data: [{ id: 'g', name: 'GW', model: 'UDM-Pro', state: 'ONLINE', features: ['gateway'] }, { id: 'a', name: 'AP', state: 'OFFLINE', firmwareUpdatable: true }] },
+      '/clients': { totalCount: 3, data: [{ id: 'c', type: 'WIRELESS' }, { id: 'd', type: 'WIRED' }, { id: 'e', type: 'WIRELESS' }] } });
+    expect(d.network.stats.map(x => [x.k, x.v])).toEqual([['Clients', 3], ['Wi-Fi', 2], ['Wired', 1], ['Devices', '1/2']]); expect(d.network.foot).toBe('Home · UDM-Pro · 1 offline · 1 firmware update');
+  });
   it('still works when the older health endpoint is unreadable', async () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] } });
     expect(d.internet.stats[0].v).toBe('–'); expect(d.internet.speed).toBe(false); expect(d.badge).toBe(0);
