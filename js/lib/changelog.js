@@ -1,5 +1,6 @@
-export const VERSION = '0.64.6';
+export const VERSION = '0.64.7';
 export const CHANGELOG = [
+  { version: '0.64.7', date: '2026-12-01', title: 'New services join your dashboards', items: ['When you add a service, its widget is now added to the end of each ready-made dashboard it belongs to (Media, Infrastructure, Acquire, Updates, Other). Nothing already on those dashboards moves or changes size, a widget you removed stays removed, and dashboards you made yourself are not touched. Before, a new service only appeared on All until you reset the dashboard.'] },
   { version: '0.64.6', date: '2026-12-01', title: 'Small fixes', items: ['The Dockhand Updates stat is now amber when updates are pending, like Synology and UniFi.','In the Seerr request form the Root folder drop-down now has its own full-width row, so a long path and its free space are no longer cut off.'] },
   { version: '0.64.5', date: '2026-12-01', title: 'Simpler toolbar popup', items: ['The toolbar popup now has one full-width Open Labhub button at the top instead of a button for each dashboard. It opens the dashboard you used last; switch dashboards from the sidebar.'] },
   { version: '0.64.4', date: '2026-12-01', title: 'UniFi firmware', items: ['New UniFi Firmware widget: every device with an amber update pill or a green up to date pill, updates first, then offline devices. The Updates dashboard uses it instead of Devices.','The UniFi Devices widget now lists devices with a firmware update first, with an amber update pill in place of online.'] },

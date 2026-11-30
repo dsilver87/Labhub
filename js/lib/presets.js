@@ -66,6 +66,24 @@ export function withPresetViews(key, instances) {
   const need = key === 'media' ? ['combined', 'stats'] : key === 'downloads' ? ['queue'] : null;
   return need ? instances.map(i => (ARR.includes(i.type) && hasWidget(i)) ? { ...i, views: [...new Set([...(i.views || []), ...need])] } : i) : instances;
 }
+// A service added after a ready-made dashboard exists gets its default widget(s) at the end of each preset dashboard it belongs to. Nothing already there moves,
+// resizes or comes back from hidden, and custom dashboards are never touched. `inst` must already be in st.instances. Never mutates its inputs.
+export function addToPresets(st, inst) {
+  const mine = (st.dashboards || []).filter(d => presetOf(d)), others = st.instances.filter(i => i.id !== inst.id);
+  let instances = st.instances, views = [...(inst.views || [])];
+  const dashboards = (st.dashboards || []).map(d => {
+    const preset = presetOf(d); if (!preset) return d;
+    const withNew = withPresetViews(preset.key, st.instances), me = withNew.find(i => i.id === inst.id);
+    const full = presetLayout(preset, withNew), base = presetLayout(preset, withPresetViews(preset.key, others));
+    const have = new Set([...(d.layout?.order || []), ...(d.layout?.hidden || [])]), fresh = full.order.filter(id => !base.order.includes(id) && !have.has(id));
+    if (!fresh.length) return d;
+    views = [...new Set([...views, ...(me?.views || [])])];
+    const sizes = { ...(d.layout?.sizes || {}), ...Object.fromEntries(fresh.map(id => [id, full.sizes[id]]).filter(([, v]) => v)) };
+    return { ...d, layout: dashLayout({ ...d.layout, order: [...(d.layout?.order || []), ...fresh], sizes }, withNew) };
+  });
+  if (mine.length) instances = st.instances.map(i => i.id === inst.id ? { ...i, views } : i);
+  return { dashboards, instances };
+}
 // Rebuild a ready-made dashboard's layout from its preset using the current services; never mutates its inputs.
 export function resetPreset(st, dash) {
   const preset = presetOf(dash); if (!preset) return null;

@@ -7,7 +7,7 @@ import { loadInstance, requestAccess, ApiError } from '../lib/api.js';
 import { buildBackup, applyBackup, backupFileName } from '../lib/backup.js';
 import { LIB_ICONS, iconSrc } from '../lib/icons.js';
 import { groupedLists } from './groups.js';
-import { PRESETS, GROUPS, autoGroup, groupOf, setPreset, isPresetShown, typesByGroup } from '../lib/presets.js';
+import { PRESETS, GROUPS, autoGroup, groupOf, setPreset, addToPresets, isPresetShown, typesByGroup } from '../lib/presets.js';
 import { allShown, dashboardList } from '../lib/views.js';
 import { MODES, MIN_PRESETS, MAX_PRESETS, MIN_PX, MAX_PX } from '../lib/heights.js';
 import { applyTheme } from '../lib/theme.js';
@@ -119,7 +119,7 @@ export function instancePage(app, id) {
       if (SERVICES[c.type].auth !== 'none' && !SERVICES[c.type].optionalKey && c.type !== 'pi-hole' && !c.key && !c.pass) { if (!confirm('No key or password entered. Save anyway?')) return; }
       await requestAccess([c.url]);
       const i = app.state.instances.findIndex(x => x.id === c.id);
-      if (i >= 0) app.state.instances[i] = c; else app.state.instances.push(c);
+      if (i >= 0) app.state.instances[i] = c; else { app.state.instances.push(c); const r = addToPresets(app.state, c); app.state.dashboards = r.dashboards; app.state.instances = r.instances; }
       reconcile(app.state);
       await saveState(app.state); app.rebuild(); app.go('#/settings');
     } }, 'Save');

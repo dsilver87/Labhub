@@ -495,3 +495,38 @@ describe('Add a service grouping', () => {
     expect(g.flatMap(x => x.types).sort()).toEqual([...TO].sort()); expect(g.at(-1).types).toContain('custom');
   });
 });
+
+import { addToPresets, setPreset as sp2 } from '../js/lib/presets.js';
+describe('adding a service to ready-made dashboards', () => {
+  const pl1 = ni('plex', { id: 'pl1', url: 'http://p' }), jf = ni('jellyfin', { id: 'jf', url: 'http://j' }), pr = ni('proxmox', { id: 'px', url: 'http://x' }), dh = ni('dockhand', { id: 'dh', url: 'http://d' });
+  const start = () => { let st = { instances: [pl1, pr], dashboards: [] }; for (const k of ['media', 'infra', 'updates']) st = { ...st, ...sp2(st, k, true) }; return st; };
+  it('appends the new widget to the dashboards it belongs to and leaves the rest alone', () => {
+    const st = start(), before = Object.fromEntries(st.dashboards.map(d => [d.preset, d.layout.order]));
+    const inst = [...st.instances, jf], r = addToPresets({ ...st, instances: inst }, jf), by = k => r.dashboards.find(d => d.preset === k).layout;
+    expect(by('media').order).toEqual([...before.media, 'jf']);
+    expect(by('infra').order).toEqual(before.infra); expect(by('updates').order).toEqual(before.updates);
+  });
+  it('does not reorder what is already there, and skips custom dashboards', () => {
+    const st = start(), media = st.dashboards.find(d => d.preset === 'media');
+    media.layout = { ...media.layout, order: [...media.layout.order].reverse(), sizes: { ...media.layout.sizes, px: 'XL' } };
+    const custom = { id: 'c1', name: 'Mine', layout: { order: ['pl1'], hidden: [], sizes: {} } };
+    const r = addToPresets({ ...st, instances: [...st.instances, jf], dashboards: [...st.dashboards, custom] }, jf);
+    const m = r.dashboards.find(d => d.preset === 'media').layout;
+    expect(m.order.slice(0, -1)).toEqual(media.layout.order); expect(m.order.at(-1)).toBe('jf');
+    expect(r.dashboards.find(d => d.id === 'c1')).toBe(custom);
+  });
+  it('puts Dockhand on Infrastructure and Updates, and switches on the Updates views', () => {
+    const st = start(), r = addToPresets({ ...st, instances: [...st.instances, dh] }, dh);
+    expect(r.dashboards.find(d => d.preset === 'infra').layout.order).toContain('dh');
+    expect(r.dashboards.find(d => d.preset === 'updates').layout.order).toEqual(expect.arrayContaining(['combined#appupdates', 'dh#containers']));
+    expect(r.instances.find(i => i.id === 'dh').views).toEqual(expect.arrayContaining(['appupdates', 'containers']));
+  });
+  it('keeps a widget you removed from a ready-made dashboard removed, and keeps its size', () => {
+    const st = start(), infra = st.dashboards.find(d => d.preset === 'infra'); infra.layout = { ...infra.layout, order: infra.layout.order.filter(id => id !== 'px'), sizes: { ...infra.layout.sizes, px: undefined } };
+    const r = addToPresets({ ...st, instances: [...st.instances, dh] }, dh), l = r.dashboards.find(d => d.preset === 'infra').layout;
+    expect(l.order).not.toContain('px'); expect(l.order).toContain('dh');
+  });
+  it('does nothing when no ready-made dashboard exists', () => {
+    const r = addToPresets({ instances: [pl1, jf], dashboards: [] }, jf); expect(r.dashboards).toEqual([]); expect(r.instances).toEqual([pl1, jf]);
+  });
+});
