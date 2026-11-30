@@ -24,7 +24,7 @@ export const VIEWS = {
   plex: [main('streams', 'Streams'), stats], jellyfin: [main('streams', 'Streams'), extra0('latest', 'Recently added'), stats], tautulli: [main('streams', 'Streams'), stats],
   dockhand: [main('environments', 'Environments'), { key: 'containers', label: 'Containers', pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: 'Containers', controls: d.controls, filter: 'containers' }) }, stats],
   proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats, updatesView],
-  audiobookshelf: [main('list', 'Continue listening'), stats], kavita: [main('list', 'Recently added'), stats],
+  audiobookshelf: [main('list', 'Continue listening'), stats], kavita: [main('list', 'Recently added'), stats], grimmory: [main('list', 'Recently added'), stats],
   prowlarr: [main('health', 'Health'), stats, searchView], 'home-assistant': [main('entities', 'Entities'), stats],
   unraid: [main('disks', 'Disks'), stats], 'uptime-kuma': [main('monitors', 'Monitors'), stats], tailscale: [main('devices', 'Devices'), stats], immich: [main('libraries', 'Libraries'), stats],
   'nginx-proxy-manager': [{ key: 'hosts', label: 'Proxy hosts', pick: d => ({ rows: d.rows, listTitle: 'Proxy hosts', filter: 'hosts' }) }, extra0('certificates', 'Certificates'), stats],

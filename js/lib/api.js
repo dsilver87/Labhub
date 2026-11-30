@@ -314,6 +314,19 @@ const L = {
     return { badge: 0, stats: [{ k: 'Libraries', v: libs.status === 'fulfilled' ? libs.value.length : '–' }, { k: 'Recently added', v: list.length }, { k: 'Version', v: info.status === 'fulfilled' ? info.value.kavitaVersion || '–' : '–' }],
       listTitle: list.length ? 'Recently added' : '', rows: list.map(s => ({ id: s.id, title: s.name, sub: s.libraryName || '', poster: `/api/image/series-cover?seriesId=${s.id}&apiKey=${enc(inst.key)}` })) };
   },
+  async grimmory(inst) {
+    const b = base(inst), J = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    const t = await req(`${b}/api/v1/auth/login`, { method: 'POST', headers: J, body: JSON.stringify({ username: inst.user, password: inst.pass }) });
+    if (!t?.accessToken) throw new ApiError('auth', 'Authentication failed (check the username and password)');
+    const H = { ...J, Authorization: 'Bearer ' + t.accessToken };
+    const [ver, libs, recent] = await Promise.allSettled([req(`${b}/api/v1/version`, { headers: H }), req(`${b}/api/v1/libraries`, { headers: H }), req(`${b}/api/v1/app/books/recently-added?limit=6`, { headers: H })]);
+    if ([ver, libs, recent].every(r => r.status === 'rejected')) throw ver.reason;
+    const list = recent.status === 'fulfilled' && Array.isArray(recent.value) ? recent.value : [];
+    const v = ver.status === 'fulfilled' ? ver.value : null, cur = v?.current || '', upd = !!(cur && v?.latest && v.latest !== cur);
+    return { badge: upd ? 1 : 0, stats: [{ k: 'Libraries', v: libs.status === 'fulfilled' && Array.isArray(libs.value) ? libs.value.length : '–' }, { k: 'Recently added', v: list.length }, { k: 'Version', v: cur || '–', tone: upd ? 'accent' : undefined }],
+      listTitle: list.length ? 'Recently added' : '', rows: list.map(x => ({ id: x.id, title: x.title || 'Untitled', sub: [(x.authors || []).join(', '), x.seriesName ? x.seriesName + (x.seriesNumber ? ' #' + x.seriesNumber : '') : ''].filter(Boolean).join(' · ') })),
+      foot: upd ? `Update available: ${v.latest}` : '' };
+  },
   async 'home-assistant'(inst) {
     const st = await req(`${base(inst)}/api/states`, { headers: { Authorization: 'Bearer ' + inst.key } });
     const want = (inst.entities || '').split(/[\s,]+/).filter(Boolean);

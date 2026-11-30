@@ -33,8 +33,14 @@ describe('loaders', () => {
     expect(f.mock.calls[0][0]).toBe('http://j:5055/api/v1/request/12/decline'); expect(f.mock.calls[0][1].method).toBe('POST');
   });
   it('link-only types return null; demo returns sample data', async () => {
-    expect(await loadInstance(newInstance('grimmory', { url: 'http://g' }))).toBeNull();
+    expect(await loadInstance(newInstance('custom', { url: 'http://g' }))).toBeNull();
     expect((await loadInstance(newInstance('plex'), { demo: true })).stats.length).toBe(3);
+  });
+  it('grimmory logs in, then reads version, libraries and recent books', async () => {
+    const f = vi.fn(async (u, o) => json(u.endsWith('/auth/login') ? { accessToken: 'tok', refreshToken: 'r', expires: 1 } : u.endsWith('/version') ? { current: 'v2.3.0', latest: 'v2.4.0' } : u.endsWith('/libraries') ? [{ id: 1 }, { id: 2 }] : [{ id: 7, title: 'Dune', authors: ['Frank Herbert'], seriesName: 'Dune', seriesNumber: 1 }])); vi.stubGlobal('fetch', f);
+    const d = await loadInstance(newInstance('grimmory', { url: 'http://g:6060', user: 'u', pass: 'p' }));
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ username: 'u', password: 'p' }); expect(f.mock.calls[1][1].headers.Authorization).toBe('Bearer tok');
+    expect(d.stats.map(s => s.v)).toEqual([2, 1, 'v2.3.0']); expect(d.rows[0]).toMatchObject({ title: 'Dune', sub: 'Frank Herbert · Dune #1' }); expect(d.foot).toBe('Update available: v2.4.0'); expect(d.badge).toBe(1);
   });
   it('missing URL is a config error', async () => { await expect(loadInstance(newInstance('sonarr'))).rejects.toMatchObject({ kind: 'config' }); });
 });

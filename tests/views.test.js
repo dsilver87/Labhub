@@ -4,7 +4,7 @@ import { normalise } from '../js/lib/layout.js';
 import { newInstance, sanitiseInstance } from '../js/lib/store.js';
 const d = { badge: 2, stats: [{ k: 'a', v: 1 }], listTitle: 'Upcoming', rows: [{ id: 1, title: 'U' }], extra: [{ title: 'Queue', rows: [{ id: 2, title: 'Q' }] }], controls: [{ key: 'rss' }], foot: 'f' };
 describe('views', () => {
-  const s = newInstance('sonarr', { id: 's1', views: ['queue', 'stats', 'bogus'] }), g = newInstance('grimmory', { id: 'g1' }), n = newInstance('nzbget', { id: 'n1', widget: false, views: ['queue'] });
+  const s = newInstance('sonarr', { id: 's1', views: ['queue', 'stats', 'bogus'] }), g = newInstance('custom', { id: 'g1' }), n = newInstance('nzbget', { id: 'n1', widget: false, views: ['queue'] });
   it('items: overview, every view a service offers, link tiles for link-only services', () => {
     expect(layoutIds([s, g, n])).toEqual(['s1', 's1#upcoming', 's1#queue', 's1#stats', 'combined#search', 'combined#upcoming', 'g1', 'n1#queue', 'n1#stats']);
     expect(widgetItems([n]).map(i => i.view)).toEqual(['queue', 'stats']);

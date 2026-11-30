@@ -210,7 +210,7 @@ import { newInstance as ni } from '../js/lib/store.js';
 import { widgetItems as wi, extraIds as ex, defaultSizes as ds } from '../js/lib/views.js';
 import { presetLayout as pl, PRESETS as PS } from '../js/lib/presets.js';
 describe('link tiles and the Other preset', () => {
-  const insts = [ni('unifi', { id: 'u', url: 'http://u' }), ni('custom', { id: 'c1', name: 'Router', url: 'http://r', group: 'other' }), ni('custom', { id: 'c2', name: 'Grafana', url: 'http://g', group: 'infra' }), ni('grimmory', { id: 'g', url: 'http://b' })];
+  const insts = [ni('unifi', { id: 'u', url: 'http://u' }), ni('custom', { id: 'c1', name: 'Router', url: 'http://r', group: 'other' }), ni('custom', { id: 'c2', name: 'Grafana', url: 'http://g', group: 'infra' }), ni('custom', { id: 'g', url: 'http://b', group: 'media' })];
   it('gives link-only services a small tile that is hidden on All', () => {
     const items = wi(insts); expect(items.filter(i => i.link).map(i => i.id)).toEqual(['c1', 'c2', 'g']);
     expect(ex(insts)).toEqual(expect.arrayContaining(['c1', 'c2', 'g'])); expect(ds(insts).c1).toBe('S');
