@@ -10,6 +10,11 @@ function poster(inst, row, st) {
   if (row.poster && inst.posters && !st.demo) posterURL(inst, { path: row.poster, auth: row.posterAuth }).then(u => { el.textContent = ''; el.replaceWith(Object.assign(h('img', { class: 'poster', src: u, alt: '' }))); }).catch(() => {});
   return el;
 }
+// The progress bar; a label (the used percentage) sits at its end, in the bar's colour.
+function barEl(row) {
+  const bar = h('div', { class: 'bar' + (row.progressTone ? ' bt-' + row.progressTone : '') }, h('i', { style: { width: Math.min(100, row.progress) + '%' } }));
+  return row.progressLabel ? h('div', { class: 'barrow' }, bar, h('span', { class: 'bl tone-' + (row.progressTone || 'none') }, row.progressLabel)) : bar;
+}
 function rowEl(inst, row, ctx) {
   const hasPoster = 'poster' in row || inst.type === 'seerr';
   const run = (a, id) => async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, id, a.key, a.confirm)) === false) btn.disabled = false; };
@@ -18,7 +23,7 @@ function rowEl(inst, row, ctx) {
   const right = btns && lab ? h('div', { class: 'acts', style: { alignItems: 'center' } }, ...(row.pill ? [btns, lab] : [lab, btns])) : btns || lab;
   return h('div', { class: 'item' }, hasPoster ? poster(inst, row, ctx) : null,
     h('div', { class: 'tx' }, h('div', { class: 'ti', title: row.title }, row.title), row.sub || row.badge ? h('div', { class: 'su' }, row.sub, row.badge ? h('span', { class: 'chip pill pill-acc' }, row.badge) : null) : null,
-      row.progress != null ? h('div', { class: 'bar' + (row.progressTone ? ' bt-' + row.progressTone : '') }, h('i', { style: { width: Math.min(100, row.progress) + '%' } })) : null), right);
+      row.progress != null ? barEl(row) : null), right);
 }
 // The service's own warnings (e.g. an indexer it can't reach). Quiet when there are none.
 function healthEl(list) {

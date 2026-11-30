@@ -344,8 +344,10 @@ const L = {
       const days = Number.isFinite(upSec) ? (upSec >= 86400 ? Math.floor(upSec / 86400) + 'd ' + Math.floor((upSec % 86400) / 3600) + 'h' : eta(upSec)) : '–';
       const rows = (O.volumes || []).map(v => {
         const tot = +v.size?.total || 0, used = +v.size?.used || 0, p = pct(used, tot), st = v.status, fault = st && st !== 'normal' && st !== 'attention';
-        const tone = fault ? (['crashed', 'failed', 'deleting'].includes(st) ? 'bad' : 'warn') : volumeTone(p, st === 'attention');
-        return { id: v.id, title: (v.vol_path || v.id || 'Volume').replace('/', ''), sub: `${bytes2(Math.max(0, tot - used))} free of ${bytes2(tot)}`, right: fault ? DSM_STATE[st] || String(st) : usedText(used, tot), tone, progress: p, progressTone: tone };
+        const bar = fault ? (['crashed', 'failed', 'deleting'].includes(st) ? 'bad' : 'warn') : volumeTone(p, st === 'attention');
+        // The right of the name is only for what DSM reports; the percentage sits at the end of the bar.
+        const status = fault ? { right: DSM_STATE[st] || String(st), tone: bar } : st === 'attention' ? { right: DSM_STATE.attention, tone: 'warn' } : {};
+        return { id: v.id, title: (v.vol_path || v.id || 'Volume').replace('/', ''), sub: `${bytes2(Math.max(0, tot - used))} free of ${bytes2(tot)}`, ...status, progress: p, progressTone: bar, progressLabel: usedText(used, tot) };
       });
       const bad = (O.volumes || []).filter(v => v.status && v.status !== 'normal').length + (O.disks || []).filter(d => d.status && !['normal', 'initialized'].includes(d.status)).length;
       const stats = [{ k: 'CPU', v: cpu == null ? '–' : Math.round(cpu) + '%' }, { k: 'RAM', v: ram == null ? '–' : Math.round(ram) + '%' }, { k: 'Temp', v: maxT > 0 ? maxT + ' °C' : '–', tone: S.temperature_warning ? 'warn' : undefined }, { k: 'Uptime', v: days }];

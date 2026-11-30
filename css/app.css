@@ -169,3 +169,4 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 .list.fscroll{max-height:440px;overflow-y:auto;padding-right:4px;margin-top:2px}.upd-slot:empty{display:none}.upd-slot{display:contents}
 .item .acts .btn.sm{min-width:64px;text-align:center;justify-content:center;box-sizing:border-box}
 .item .rt.tone-ok{font-weight:600;color:var(--ok)}.bar.bt-ok i{background:var(--ok)}.bar.bt-warn i{background:var(--warn)}.bar.bt-bad i{background:var(--err)}
+.barrow{display:flex;align-items:center;gap:8px;margin-top:4px}.barrow .bar{flex:1;margin-top:0}.barrow .bl{font-size:var(--fs-sm);font-weight:600;min-width:52px;text-align:right}
