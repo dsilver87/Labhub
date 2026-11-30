@@ -462,11 +462,11 @@ describe('Updates dashboard and widget', () => {
   const d1 = ni('dockhand', { id: 'd1', name: 'Dockhand - Synology', url: 'http://d1' }), d2 = ni('dockhand', { id: 'd2', name: 'Dockhand - Proxmox', url: 'http://d2' }), sy = ni('synology-dsm', { id: 'sy', url: 'http://s' }), un = ni('unifi', { id: 'un', url: 'http://u' }), pr = ni('plex', { id: 'p', url: 'http://p' });
   const upd = PS.find(p => p.key === 'updates'), all = wpv('updates', [d1, d2, sy, un, pr]);
   it('switches on the update views for the three services only', () => {
-    expect(all.find(i => i.id === 'd1').views).toEqual(['appupdates', 'containers']); expect(all.find(i => i.id === 'sy').views).toEqual(['appupdates', 'updates']); expect(all.find(i => i.id === 'un').views).toEqual(['appupdates', 'devices']);
+    expect(all.find(i => i.id === 'd1').views).toEqual(['appupdates', 'containers']); expect(all.find(i => i.id === 'sy').views).toEqual(['appupdates', 'updates']); expect(all.find(i => i.id === 'un').views).toEqual(['appupdates', 'firmware']);
     expect(all.find(i => i.id === 'p').views).toEqual([]);
   });
   it('lays out the summary, each Dockhand, then Synology and UniFi', () => {
-    const l = pl(upd, all); expect(l.order).toEqual(['combined#appupdates', 'd1#containers', 'd2#containers', 'sy#updates', 'un#devices']);
+    const l = pl(upd, all); expect(l.order).toEqual(['combined#appupdates', 'd1#containers', 'd2#containers', 'sy#updates', 'un#firmware']);
     expect(l.sizes['combined#appupdates']).toBe('XL'); expect(l.sizes['d1#containers']).toBe('XL'); expect(l.sizes['sy#updates']).toBe('M');
     expect(pl(PS.find(p => p.key === 'infra'), all).order).not.toContain('combined#appupdates');
   });

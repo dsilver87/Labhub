@@ -31,7 +31,7 @@ export const VIEWS = {
   prowlarr: [main('health', 'Health'), stats, searchView], 'home-assistant': [main('entities', 'Entities'), stats],
   unraid: [main('disks', 'Disks'), stats], 'uptime-kuma': [main('monitors', 'Monitors'), stats], tailscale: [main('devices', 'Devices'), stats], immich: [main('libraries', 'Libraries'), stats],
   'nginx-proxy-manager': [{ key: 'hosts', label: 'Proxy hosts', pick: d => ({ rows: d.rows, listTitle: 'Proxy hosts', filter: 'hosts' }) }, extra0('certificates', 'Certificates'), stats],
-  unifi: [main('devices', 'Devices'), { key: 'clients', label: 'Clients', pick: d => ({ stats: d.clientStats, rows: d.extra?.[0]?.rows || [], listTitle: 'Clients' }) },
+  unifi: [main('devices', 'Devices'), { key: 'firmware', label: 'Firmware', size: 'M', pick: d => ({ rows: d.firmwareRows || [], listTitle: 'Devices' }) }, { key: 'clients', label: 'Clients', pick: d => ({ stats: d.clientStats, rows: d.extra?.[0]?.rows || [], listTitle: 'Clients' }) },
     { key: 'internet', label: 'Internet', size: 'S', pick: d => ({ stats: d.internet?.stats, foot: d.internet?.foot, health: d.internet?.health }) },
     // Network takes over the Stats slot, so an existing UniFi Stats widget becomes it in place.
     { key: 'stats', label: 'Network', size: 'S', pick: d => ({ stats: d.network?.stats || d.stats, foot: d.network?.foot ?? d.foot, health: d.health }) }, updatesAll],

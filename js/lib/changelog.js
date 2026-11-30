@@ -1,5 +1,6 @@
-export const VERSION = '0.64.3';
+export const VERSION = '0.64.4';
 export const CHANGELOG = [
+  { version: '0.64.4', date: '2026-12-01', title: 'UniFi firmware', items: ['New UniFi Firmware widget: every device with an amber update pill or a green up to date pill, updates first, then offline devices. The Updates dashboard uses it instead of Devices.','The UniFi Devices widget now lists devices with a firmware update first, with an amber update pill in place of online.'] },
   { version: '0.64.3', date: '2026-12-01', title: 'One update call-out', items: ['Pending updates now use the same amber pill everywhere: the Updates widget and dashboard, and the Synology Updates widget (it was plain amber text). Green still means up to date.','UniFi with nothing pending now reads All devices up to date.'] },
   { version: '0.64.2', date: '2026-11-30', title: 'Updates widget alignment', items: ['The rows in the Updates widget line up with the service name again (the indent from 0.64.1 is removed). Services are still set apart by space.'] },
   { version: '0.64.1', date: '2026-11-30', title: 'Updates widget layout', items: ['The line between services in the Updates widget is gone. Each service is now set apart by space, and its rows are indented slightly under its name.'] },
