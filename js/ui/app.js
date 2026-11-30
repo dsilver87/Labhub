@@ -9,7 +9,7 @@ import { presetOf, groupServices } from '../lib/presets.js';
 import { allShown, fallbackDash, startDash } from '../lib/views.js';
 import { createJump, isMac } from './jump.js';
 import { applyTheme } from '../lib/theme.js';
-import { instancePage, generalPage, backupPage, SET_TABS, tabsEl } from './settings.js';
+import { instancePage, generalPage, backupPage, SET_TABS, tabHref } from './settings.js';
 import { installA11y } from './a11y.js';
 import { whatsNewPage, openAbout } from './pages.js';
 import { diagPage } from './diag.js';
@@ -45,8 +45,26 @@ function dashRows() {
   const all = [...(allShown(app.state) ? [row('all', 'All', '▦')] : []), ...shown.map(d => row(d.id, d.name, nodeFor(d)))];
   return isFolded('dash') ? all.filter(r => r.classList.contains('active')) : all;
 }
+// The Settings area (its tabs, a service's page, Diagnostics, Backup) turns the sidebar into the Settings menu, like the guide's.
+const SET_ICON = { services: 'server', dashboards: 'grid', look: 'panel', popup: 'menu', diagnostics: 'refresh', backup: 'download' };
+function settingsKey() {
+  const [a, b] = location.hash.replace(/^#/, '').split('/').filter(Boolean);
+  if (a === 'diagnostics' || (a === 'settings' && b === 'diagnostics')) return 'diagnostics';
+  if (a === 'backup') return 'backup';
+  if (a !== 'settings') return '';
+  return SET_TABS.some(t => t[0] === b) ? b : 'services';
+}
+function settingsRows(key) {
+  const dg = node => h('span', { class: 'dg', style: { width: '20px', display: 'inline-flex', justifyContent: 'center' } }, node);
+  return [h('a', { class: 'row', href: '#/', title: 'Back to Labhub' }, dg('←'), h('span', { class: 'nm' }, 'Back to Labhub')),
+    h('div', { class: 'sepline' }), h('div', { class: 'sec' }, 'Settings'),
+    ...SET_TABS.map(([k, t]) => h('a', { class: 'row' + (k === key ? ' active' : ''), href: tabHref(k), title: t, 'aria-current': k === key ? 'page' : null }, dg(svg(SET_ICON[k], 16)), h('span', { class: 'nm' }, t)))];
+}
 function drawSide() {
   if (!sideList) return;
+  const sk = settingsKey();
+  if (sk) { sideList.setAttribute('aria-label', 'Settings sections'); sideList.replaceChildren(...settingsRows(sk)); return; }
+  sideList.setAttribute('aria-label', 'Services');
   const list = orderedServices(eff(), app.state.settings, app.state.popupOrder);
   sideList.replaceChildren(
     ...secHead('dash', 'Dashboards', '', null, (allShown(app.state) ? 1 : 0) + (app.state.dashboards || []).filter(d => !d.hidden).length),
@@ -95,12 +113,13 @@ async function route() {
   if (!parts.length) { cur = createDashboard(app); page = cur.el; title = 'Dashboard'; }
   else if (parts[0] === 'settings' && parts[1] === 'diagnostics') { location.replace('#/diagnostics'); return; }
   else if (parts[0] === 'settings') { title = 'Settings'; page = h('div', { class: 'scroll' }, parts[1] && !SET_TABS.some(t => t[0] === parts[1]) ? instancePage(app, parts[1]) : generalPage(app, settingsList, parts[1])); }
-  else if (parts[0] === 'diagnostics') { title = 'Settings'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1], tabsEl('diagnostics'))); }
+  else if (parts[0] === 'diagnostics') { title = 'Settings'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1])); }
   else if (parts[0] === 'backup') { title = 'Settings'; page = h('div', { class: 'scroll' }, backupPage(app)); }
   else if (parts[0] === 'guide') { location.replace('guide.html' + (parts[1] ? '#' + parts[1] : '')); return; }
   else if (parts[0] === 'whats-new') { title = "What's new"; page = h('div', { class: 'scroll' }, whatsNewPage()); if (s.lastSeenVersion !== VERSION) { s.lastSeenVersion = VERSION; await saveState(app.state); document.querySelectorAll('.update-dot').forEach(e => e.classList.remove('update-dot', 'at-icon')); } }
   else if (parts[0] === 'about') { location.replace('#/'); openAbout(); return; }
   else { title = 'Not found'; page = h('div', { class: 'scroll' }, h('p', {}, 'Page not found.')); }
+  const sk = settingsKey(); if (sk) title = 'Settings · ' + SET_TABS.find(t => t[0] === sk)[1];
   titleEl.textContent = title; content.replaceChildren(page); drawSide();
   if (cur?.mount) cur.mount();
 }

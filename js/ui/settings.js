@@ -128,7 +128,7 @@ export function instancePage(app, id) {
     out.append(h('div', { class: 'card' }, h('h3', {}, creating && !existing ? 'New ' + svc.name : label(inst)), svc.auth !== 'none' ? h('a', { class: 'sm', href: 'guide.html#' + inst.type, target: '_blank', rel: 'noopener', style: { display: 'inline-block', marginBottom: '8px' } }, 'Where to find this in the guide ↗') : null, grid, status, btns),
       app.state.instances.some(x => x.id === inst.id) && SERVICES[inst.type].widget ? h('p', { class: 'sm' }, h('a', { href: '#/diagnostics/' + inst.id }, 'Run full diagnostics for this service →')) : '',
       h('p', { class: 'sm muted' }, 'HTTPS servers with self-signed certificates must be trusted by your browser first: open the URL once in a tab and accept the certificate.'));
-    return [h('h2', {}, 'Settings'), out];
+    return [out];
   }
   wrap.replaceChildren(...form(isNew));
   return wrap;
@@ -156,8 +156,7 @@ function heightCard(app) {
 }
 
 export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['diagnostics', 'Diagnostics'], ['backup', 'Backup']];
-const tabHref = k => (k === 'backup' ? '#/backup' : k === 'diagnostics' ? '#/diagnostics' : '#/settings/' + k);
-export const tabsEl = cur => h('nav', { class: 'tabs', 'aria-label': 'Settings sections' }, ...SET_TABS.map(([k, t]) => h('a', { href: tabHref(k), class: k === cur ? 'on' : '', 'aria-current': k === cur ? 'page' : null }, t)));
+export const tabHref = k => (k === 'backup' ? '#/backup' : k === 'diagnostics' ? '#/diagnostics' : '#/settings/' + k);
 export function generalPage(app, servicesCard, tab = 'services') {
   const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
   const styles = [['logo', 'Logo · original colours'], ['logo-cyan', 'Logo · cyan'], ['mono', 'Monogram · brand colours'], ['mono-cyan', 'Monogram · cyan']];
@@ -186,9 +185,7 @@ export function generalPage(app, servicesCard, tab = 'services') {
   const cards = { services: () => [servicesCard(), layoutCard, hostsCard(app)], dashboards: () => [dashboardsCard(app), heightCard(app)], look: () => [appearance, behaviour], popup: () => [popupCard(app)] };
   if (tab === 'backup') return backupPage(app);
   const cur = cards[tab] ? tab : 'services';
-  return h('div', { class: 'page' }, h('h2', {}, 'Settings'),
-    tabsEl(cur),
-    ...cards[cur]());
+  return h('div', { class: 'page' }, ...cards[cur]());
 }
 
 function iconPicker(inst) {
@@ -335,5 +332,5 @@ export function backupPage(app) {
         app.state.settings = r.settings; app.state.instances = r.instances; app.state.layout = r.layout; app.state.dashboards = r.dashboards; app.state.popupOrder = r.popupOrder; await saveState(app.state); app.rebuild();
         imp.replaceChildren(msg('ok', `Imported ${r.added} service${r.added === 1 ? '' : 's'}.`), h('div', { class: 'btnrow', style: { marginTop: '8px' } }, h('button', { class: 'btn', onclick: async () => { const ok = await requestAccess(r.instances.flatMap(i => [i.url])); imp.append(msg(ok ? 'ok' : 'warn', ok ? 'Access granted to all service addresses.' : 'Some addresses were not granted.')); } }, 'Grant access to all')));
       } catch (e) { imp.replaceChildren(msg('bad', e.message)); } } }, 'Import backup')));
-  return h('div', { class: 'page' }, h('h2', {}, 'Settings'), tabsEl('backup'), exportCard, importCard);
+  return h('div', { class: 'page' }, exportCard, importCard);
 }
