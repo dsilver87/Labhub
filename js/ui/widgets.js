@@ -25,6 +25,8 @@ function healthEl(list) {
   return h('div', { class: 'hlth', role: 'status' }, shown.map(x => h('div', { class: 'state ' + (x.type === 'error' ? 'bad' : x.type === 'notice' ? 'info' : 'warn') }, x.message || x.source)), more > 0 ? h('div', { class: 'sm muted' }, `+${more} more in the service's own health page`) : null);
 }
 // Widget header: grip, title, then either the open link or (in edit mode) size and hide controls.
+// In Edit layout, controls that are hidden while editing keep their space, so a widget is the same height as it is live.
+const ghost = (ctx, el) => { if (ctx.editing) { el.style.visibility = 'hidden'; el.setAttribute('aria-hidden', 'true'); el.inert = true; } return el; };
 function headEl(ctx, wid, size, ic, title, link, extra, insts = []) {
   const spin = insts.some(i => ctx.busy?.has(i.id));
   const rbtn = !ctx.editing && ctx.refresh && !ctx.demo ? h('button', { class: 'btn sm iconbtn' + (spin ? ' spin' : ''), type: 'button', 'aria-label': 'Refresh', title: 'Refresh', disabled: spin ? true : null, onclick: () => ctx.refresh(insts) }, svg('refresh', 14)) : null;
@@ -59,12 +61,12 @@ export function widgetEl(inst, ctx0, view = null, wid = inst.id) {
     if (d.rows?.length) body.push(h('div', { class: 'list' }, d.listTitle ? h('div', { class: 'lt' }, d.listTitle) : null, d.rows.map(r => rowEl(inst, r, ctx))));
     else if (d.listTitle && !st.error) body.push(h('div', { class: 'foot-note' }, 'Nothing to show.'));
     for (const x of d.extra || []) if (x.rows?.length) body.push(h('div', { class: 'list' }, h('div', { class: 'lt' }, x.title), x.rows.map(r => rowEl(inst, r, ctx))));
-    if (d.controls?.length && !ctx.editing) body.push(h('div', { class: 'acts ctl', role: 'group', 'aria-label': 'Controls' }, d.controls.map(c => h('button', { class: 'btn sm' + (c.danger ? ' danger' : ''), onclick: async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, null, c.key, c.confirm)) === false) btn.disabled = false; } }, c.label))));
+    if (d.controls?.length) body.push(ghost(ctx, h('div', { class: 'acts ctl', role: 'group', 'aria-label': 'Controls' }, d.controls.map(c => h('button', { class: 'btn sm' + (c.danger ? ' danger' : ''), onclick: async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, null, c.key, c.confirm)) === false) btn.disabled = false; } }, c.label)))));
     if (d.foot) body.push(h('div', { class: 'foot-note' }, d.foot));
   } else if (!st.error) body.push(h('div', { class: 'state load' }, 'Loading…'));
   if (st.notice && (!st.notice.wid || st.notice.wid === wid)) body.push(h('div', { class: 'state ' + (st.notice.bad ? 'bad' : 'note'), role: 'status' }, st.notice.text));
   const w = h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': itemTitle(inst, view, label(inst)) }, head, body);
-  if (st.ts && !ctx.editing) w.append(h('div', { class: 'foot-note', style: { marginTop: 'auto' } }, 'Updated ' + ago(st.ts)));
+  if (st.ts) w.append(h('div', { class: 'foot-note', style: { marginTop: 'auto' } }, 'Updated ' + ago(st.ts)));
   return w;
 }
 
@@ -99,9 +101,9 @@ export function combinedEl(sources, ctx, wid) {
   const names = [...new Set(sources.map(i => i.type))];
   const ic = sources.length ? h('span', { class: 'icpair' }, sources.map(i => icon(i, ctx.settings.iconStyle, 18))) : null;
   const hasKinds = names.length > 1;
-  const filters = ctx.editing ? null : h('div', { class: 'acts', style: { alignItems: 'center', marginBottom: '8px' } },
+  const filters = ghost(ctx, h('div', { class: 'acts', style: { alignItems: 'center', marginBottom: '8px' } },
     hasKinds ? h('span', { class: 'seg', role: 'group', 'aria-label': 'Show' }, [['both', 'Both'], ['sonarr', 'TV'], ['radarr', 'Film']].map(([k, t]) => h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': k === kind, onclick: () => ctx.setSetting('upcomingKind', k) }, t))) : null,
-    h('select', { class: 'field sm', 'aria-label': 'Days ahead', onchange: e => ctx.setSetting('upcomingDays', +e.target.value) }, DAY_CHOICES.map(n => h('option', { value: n, selected: n === days ? true : null }, n ? `Next ${n} days` : 'All loaded'))));
+    h('select', { class: 'field sm', 'aria-label': 'Days ahead', onchange: e => ctx.setSetting('upcomingDays', +e.target.value) }, DAY_CHOICES.map(n => h('option', { value: n, selected: n === days ? true : null }, n ? `Next ${n} days` : 'All loaded')))));
   const body = filters ? [filters] : [];
   for (const e of errors) body.push(h('div', { class: 'state bad' }, h('b', {}, label(e.inst) + ': '), e.text));
   if (rows.length) {
