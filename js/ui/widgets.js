@@ -27,7 +27,7 @@ function healthEl(list) {
 // Widget header: grip, title, then either the open link or (in edit mode) size and hide controls.
 // In Edit layout, controls that are hidden while editing keep their space, so a widget is the same height as it is live.
 const ghost = (ctx, el) => { if (ctx.editing) { el.style.visibility = 'hidden'; el.setAttribute('aria-hidden', 'true'); el.inert = true; } return el; };
-function headEl(ctx, wid, size, ic, title, link, extra, insts = []) {
+function headEl(ctx, wid, size, ic, title, link, extra, insts = [], ts = 0) {
   const spin = insts.some(i => ctx.busy?.has(i.id));
   const rbtn = !ctx.editing && ctx.refresh && !ctx.demo ? h('button', { class: 'btn sm iconbtn' + (spin ? ' spin' : ''), type: 'button', 'aria-label': 'Refresh', title: 'Refresh', disabled: spin ? true : null, onclick: () => ctx.refresh(insts) }, svg('refresh', 14)) : null;
   return h('header', { class: 'compact' },
@@ -35,7 +35,7 @@ function headEl(ctx, wid, size, ic, title, link, extra, insts = []) {
     h('h2', {}, ic, h('span', { class: 't' }, title)), extra || null,
     ctx.editing ? [h('span', { class: 'seg', role: 'group', 'aria-label': 'Size' }, SIZES.map(s => h('button', { type: 'button', class: s === size ? 'on' : '', 'aria-label': 'Size ' + s, 'aria-pressed': s === size, onclick: () => ctx.setSize(wid, s) }, s))),
       h('button', { class: 'btn sm', type: 'button', 'aria-label': ctx.hideLabel || 'Hide', title: ctx.hideLabel || 'Hide', onclick: () => ctx.hide(wid) }, svg(ctx.hideLabel ? 'x' : 'eyeoff'))]
-      : [rbtn, link]);
+      : [ts ? h('span', { class: 'upd', title: 'Updated ' + ago(ts) }, ago(ts).replace(/ ago$/, '')) : null, rbtn, link]);
 }
 // A small tile for services that have no data to show: icon, name and an Open link.
 export function linkEl(inst, ctx, wid) {
@@ -51,7 +51,7 @@ export function widgetEl(inst, ctx0, view = null, wid = inst.id) {
   // The service name is the link to the service itself; the cog goes to its settings.
   const ttl = itemTitle(inst, view, label(inst)), url = openUrl(inst);
   const head = headEl(ctx, wid, size, icon(inst, ctx.settings.iconStyle, 18), url && !ctx.editing ? h('a', { class: 'tl', href: url, target: ctx.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener', title: `Open ${label(inst)}` }, ttl) : ttl,
-    ctx.editing ? null : h('a', { class: 'btn sm iconbtn', href: '#/settings/' + inst.id, 'aria-label': `Settings for ${label(inst)}`, title: 'Settings' }, svg('cog', 14)), null, [inst]);
+    ctx.editing ? null : h('a', { class: 'btn sm iconbtn', href: '#/settings/' + inst.id, 'aria-label': `Settings for ${label(inst)}`, title: 'Settings' }, svg('cog', 14)), null, [inst], st.ts);
   const body = [];
   const d = viewData(inst, view, st.data);
   if (st.error) body.push(h('div', { class: 'state bad' }, h('b', {}, st.kind === 'auth' ? 'Sign-in failed. ' : st.kind === 'timeout' ? 'Not responding. ' : 'Unavailable. '), st.error, st.data ? ' Showing last data.' : ''));
@@ -66,7 +66,6 @@ export function widgetEl(inst, ctx0, view = null, wid = inst.id) {
   } else if (!st.error) body.push(h('div', { class: 'state load' }, 'Loading…'));
   if (st.notice && (!st.notice.wid || st.notice.wid === wid)) body.push(h('div', { class: 'state ' + (st.notice.bad ? 'bad' : 'note'), role: 'status' }, st.notice.text));
   const w = h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': itemTitle(inst, view, label(inst)) }, head, body);
-  if (st.ts) w.append(h('div', { class: 'foot-note', style: { marginTop: 'auto' } }, 'Updated ' + ago(st.ts)));
   return w;
 }
 

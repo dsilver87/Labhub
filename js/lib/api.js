@@ -382,12 +382,12 @@ const L = {
     const tileUp = hasLive ? { k: 'Up now', v: mbps(txl) } : { k: speed ? 'Up Mbps' : 'Up now', v: speed ? mbps(num(upl)) : '–' };
     const internet = !hasNet ? { stats: [{ k: 'Status', v: '–' }], foot: 'Internet details could not be read. Run diagnostics for this service.', health: [], speed: false }
       : { stats: [{ k: 'Status', v: ok ? 'Online' : st === 'warning' ? 'Degraded' : 'Offline', tone: ok ? 'ok' : st === 'warning' ? 'warn' : 'bad' }, tileDown, tileUp, { k: 'Ping', v: lat === null ? '–' : Math.round(lat) + ' ms' }],
-        foot: [wan?.isp_name, wan?.wan_ip, speed ? `speed test ${mbps(num(down))} ↓ ${mbps(num(upl))} ↑ Mbps${last ? ', ' + ago(last * 1000) : ''}` : 'no speed test result yet'].filter(Boolean).join(' · '),
+        foot: [[wan?.isp_name, wan?.wan_ip].filter(Boolean).join(' · '), speed ? `Speed test ${mbps(num(down))} ↓ ${mbps(num(upl))} ↑ Mbps${last ? ' · ' + ago(last * 1000) : ''}` : 'No speed test result yet'].filter(Boolean).join('\n'),
         health: ok ? [] : [{ source: 'internet', type: st === 'warning' ? 'warning' : 'error', message: st === 'warning' ? 'Internet is degraded' : 'Internet is down' }], speed,
         src: `health ${num(hDown) ?? '–'}/${num(hUp) ?? '–'} Mbps${hLast ? ', ' + ago(hLast * 1000) : ''}; device ${ds ? `${num(ds.xput_download) ?? '–'}/${num(ds.xput_upload) ?? '–'} Mbps${dLast ? ', ' + ago(dLast * 1000) : ''}` : 'no speedtest-status'}; live ${hasLive ? `${mbps(rxl)}/${mbps(txl)} Mbps` : 'not reported'}` };
-    const gw = D.find(d => /gateway/i.test(JSON.stringify(d.features || [])) || /^(udm|ucg|uxg|ugw|usg)/i.test(d.model || ''));
+    const multi = (Array.isArray(sites.data) ? sites.data : []).length > 1;
     const network = { stats: [{ k: 'Clients', v: total }, { k: 'Wi-Fi', v: wifi }, { k: 'Wired', v: wired }, { k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }],
-      foot: [site.name, gw?.model, bad.length ? `${bad.length} offline` : '', upd ? `${upd} firmware update${upd > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') };
+      foot: !D.length ? '' : [multi ? site.name : '', bad.length ? `${bad.length} offline` : 'All devices online', upd ? `${upd} firmware update${upd > 1 ? 's' : ''}` : 'no firmware updates'].filter(Boolean).join(' · ') };
     const health = [...bad.map(d => ({ source: 'devices', type: 'warning', message: `${nm(d)} is ${pretty(d.state)}` })), ...internet.health];
     return { badge: bad.length + (hasNet && !ok ? 1 : 0), listTitle: 'Devices', rows, health,
       stats: [{ k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }, { k: 'Clients', v: total }, { k: 'Internet', v: hasNet ? internet.stats[0].v : '–', tone: hasNet ? internet.stats[0].tone : undefined }, ...(upd ? [{ k: 'Updates', v: upd, tone: 'warn' }] : [])],

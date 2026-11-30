@@ -95,23 +95,23 @@ describe('unifi', () => {
   it('shows dashes, not zeros, when the gateway has no speed test result, and uses live traffic and latency', async () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] },
       '/stat/health': { data: [{ subsystem: 'wan', status: 'ok', isp_name: 'ISP', 'rx_bytes-r': 12500000, 'tx_bytes-r': 625000 }, { subsystem: 'www', status: 'ok', xput_down: 0, xput_up: 0, speedtest_ping: 0, latency: 14 }] } });
-    expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down now', '100'], ['Up now', '5'], ['Ping', '14 ms']]); expect(d.internet.speed).toBe(false); expect(d.internet.foot).toBe('ISP · no speed test result yet');
+    expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down now', '100'], ['Up now', '5'], ['Ping', '14 ms']]); expect(d.internet.speed).toBe(false); expect(d.internet.foot).toBe('ISP\nNo speed test result yet');
     const none = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] }, '/stat/health': { data: [{ subsystem: 'www', status: 'ok', xput_down: 0, xput_up: 0, speedtest_ping: 0 }] } });
-    expect(none.d.internet.stats.map(x => x.v)).toEqual(['Online', '–', '–', '–']); expect(none.d.internet.foot).toBe('no speed test result yet');
+    expect(none.d.internet.stats.map(x => x.v)).toEqual(['Online', '–', '–', '–']); expect(none.d.internet.foot).toBe('No speed test result yet');
   });
   it('reads the speed test from the gateway device record when the health endpoint has none', async () => {
     const run0 = Math.floor(Date.now() / 1000) - 180;
     const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] },
       '/stat/health': { data: [{ subsystem: 'wan', status: 'ok', isp_name: 'ISP' }, { subsystem: 'www', status: 'ok', xput_down: 0, xput_up: 0, speedtest_ping: 0, latency: 9 }] },
       '/stat/device': { data: [{ type: 'ugw', 'speedtest-status': { xput_download: 487.2, xput_upload: 38.9, latency: 11, rundate: run0 } }] } });
-    expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down Mbps', '487'], ['Up Mbps', '39'], ['Ping', '9 ms']]); expect(d.internet.speed).toBe(true); expect(d.internet.foot).toContain('3 min ago');
+    expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down Mbps', '487'], ['Up Mbps', '39'], ['Ping', '9 ms']]); expect(d.internet.speed).toBe(true); expect(d.internet.foot).toBe('ISP\nSpeed test 487 ↓ 39 ↑ Mbps · 3 min ago');
     expect(d.internet.src).toMatch(/health 0\/0.*device 487.2\/38.9/);
   });
   it('Internet shows live Mbps in the tiles and the last speed test underneath', async () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] },
       '/stat/health': { data: [{ subsystem: 'wan', status: 'ok', isp_name: 'ISP', wan_ip: '1.2.3.4', 'rx_bytes-r': 2500000, 'tx_bytes-r': 125000 }, { subsystem: 'www', status: 'ok', xput_down: 900, xput_up: 100, speedtest_ping: 8, latency: 3, speedtest_lastrun: Math.floor(Date.now() / 1000) - 300 }] } });
     expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down now', '20'], ['Up now', '1'], ['Ping', '3 ms']]);
-    expect(d.internet.foot).toBe('ISP · 1.2.3.4 · speed test 900 ↓ 100 ↑ Mbps, 5 min ago'); expect(d.internet.speed).toBe(true); expect(d.internet.src).toMatch(/live 20\/1 Mbps/);
+    expect(d.internet.foot).toBe('ISP · 1.2.3.4\nSpeed test 900 ↓ 100 ↑ Mbps · 5 min ago'); expect(d.internet.speed).toBe(true); expect(d.internet.src).toMatch(/live 20\/1 Mbps/);
   });
   it('the Network widget replaces the UniFi Stats slot', async () => {
     const { VIEWS, viewData } = await import('../js/lib/views.js'), inst = { type: 'unifi' };
@@ -121,7 +121,7 @@ describe('unifi', () => {
   it('builds the Network widget tiles', async () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': { data: [{ id: 'S1', name: 'Home', internalReference: 'default' }] }, '/devices': { data: [{ id: 'g', name: 'GW', model: 'UDM-Pro', state: 'ONLINE', features: ['gateway'] }, { id: 'a', name: 'AP', state: 'OFFLINE', firmwareUpdatable: true }] },
       '/clients': { totalCount: 3, data: [{ id: 'c', type: 'WIRELESS' }, { id: 'd', type: 'WIRED' }, { id: 'e', type: 'WIRELESS' }] } });
-    expect(d.network.stats.map(x => [x.k, x.v])).toEqual([['Clients', 3], ['Wi-Fi', 2], ['Wired', 1], ['Devices', '1/2']]); expect(d.network.foot).toBe('Home · UDM-Pro · 1 offline · 1 firmware update');
+    expect(d.network.stats.map(x => [x.k, x.v])).toEqual([['Clients', 3], ['Wi-Fi', 2], ['Wired', 1], ['Devices', '1/2']]); expect(d.network.foot).toBe('1 offline · 1 firmware update'); const ok = await run('unifi', { '/integration/v1/sites?': { data: [{ id: 'S1', name: 'Home' }, { id: 'S2', name: 'Cabin' }] }, '/devices': { data: [{ id: 'g', state: 'ONLINE' }] }, '/clients': { data: [] } }); expect(ok.d.network.foot).toBe('Home · All devices online · no firmware updates');
   });
   it('still works when the older health endpoint is unreadable', async () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] } });
