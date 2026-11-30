@@ -284,7 +284,7 @@ describe('hosts only', () => {
   });
 });
 
-import { fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd, arrange, normView, fromRelease, ageText, sortReleases, shapeProwlarr } from '../js/lib/search.js';
+import { interleave, defKeys, pinnedOrLast, pickSeerrServer, fillSeerr, buildRequest, shapeSeasons, fromLookup, fromSeerr, seerrStatus, pickDefaults, buildAdd, arrange, normView, fromRelease, ageText, sortReleases, shapeProwlarr } from '../js/lib/search.js';
 describe('search and add', () => {
   const sonarr = { id: 's', type: 'sonarr', name: 'Sonarr' }, radarr = { id: 'r', type: 'radarr', name: 'Radarr' };
   it('shapes Sonarr and Radarr lookups, with a poster and whether it is already in the library', () => {
@@ -413,5 +413,45 @@ describe('Add widget on ready-made dashboards', () => {
     expect(on('media')).toEqual(expect.arrayContaining(['s', 'x', 'combined#upcoming'])); for (const id of ['q', 'n', 'p', 'combined#search']) expect(on('media')).not.toContain(id);
     expect(on('downloads')).toEqual(expect.arrayContaining(['combined#search', 'q', 'n', 's#queue', 'r#queue'])); for (const id of ['s', 'x', 'p', 'combined#upcoming']) expect(on('downloads')).not.toContain(id);
     expect(on('other')).toEqual(['c']);
+  });
+});
+
+describe('search paging, Seerr options and pinned defaults', () => {
+  it('interleaves each service so both lead the list', () => {
+    expect(interleave([['a1', 'a2', 'a3'], ['b1']])).toEqual(['a1', 'b1', 'a2', 'a3']);
+    expect(interleave([])).toEqual([]);
+  });
+  it('keeps TV and film choices apart for Seerr and prefers pinned over last used', () => {
+    const se = { id: 's1', type: 'seerr' }, so = { id: 'o1', type: 'sonarr' };
+    expect(defKeys(se, 'tv')).toEqual({ pin: 's1:tv', last: 'seerr:tv' });
+    expect(defKeys(so)).toEqual({ pin: 'o1', last: 'sonarr' });
+    expect(pinnedOrLast({ pinned: { o1: { root: '/p' } }, addDefaults: { sonarr: { root: '/l' } } }, so)).toEqual({ root: '/p' });
+    expect(pinnedOrLast({ addDefaults: { sonarr: { root: '/l' } } }, so)).toEqual({ root: '/l' });
+    expect(pinnedOrLast({}, so)).toBe(null);
+  });
+  const servers = [{ id: 1, name: 'HD', is4k: false, isDefault: true, profile: 4, root: '/m', tags: [] }, { id: 2, name: '4K', is4k: true, isDefault: true, profile: 9, root: '/m4', tags: [] }, { id: 3, name: 'HD2', is4k: false, isDefault: false, profile: 5, root: '/x', tags: [] }];
+  it('picks the Seerr server: saved one, else the default, and 4K only when one exists', () => {
+    expect(pickSeerrServer(servers, null)).toEqual({ is4k: false, serverId: 1 });
+    expect(pickSeerrServer(servers, { serverId: 3 })).toEqual({ is4k: false, serverId: 3 });
+    expect(pickSeerrServer(servers, { is4k: true })).toEqual({ is4k: true, serverId: 2 });
+    expect(pickSeerrServer([servers[0]], { is4k: true })).toEqual({ is4k: false, serverId: 1 });
+    expect(pickSeerrServer([], null)).toEqual({ is4k: false, serverId: null });
+  });
+  const detail = { profiles: [{ id: 4, name: 'HD' }, { id: 7, name: 'UHD' }], roots: [{ path: '/m' }, { path: '/n' }], tags: [{ id: 1, label: 'k' }] };
+  it('fills profile, folder and tags from saved choices, else the server defaults', () => {
+    expect(fillSeerr(servers[0], detail, null)).toEqual({ profile: 4, root: '/m', tags: [] });
+    expect(fillSeerr(servers[0], detail, { serverId: 1, profile: 7, root: '/n', tags: [1, 9] })).toEqual({ profile: 7, root: '/n', tags: [1] });
+    expect(fillSeerr(servers[0], detail, { serverId: 2, profile: 7, root: '/n' })).toEqual({ profile: 4, root: '/m', tags: [] });
+    expect(fillSeerr(servers[2], detail, null)).toEqual({ profile: 4, root: '/m', tags: [] });
+  });
+  it('builds the Seerr request, defaulting to all seasons and only sending what was chosen', () => {
+    expect(buildRequest({ kind: 'movie', tmdbId: 5 })).toEqual({ mediaType: 'movie', mediaId: 5 });
+    expect(buildRequest({ kind: 'tv', tmdbId: 7 })).toEqual({ mediaType: 'tv', mediaId: 7, seasons: 'all' });
+    expect(buildRequest({ kind: 'tv', tmdbId: 7 }, { seasons: [3, 1, 3], is4k: true, serverId: 2, profile: '9', root: '/m4', tags: [1] })).toEqual({ mediaType: 'tv', mediaId: 7, seasons: [1, 3], is4k: true, serverId: 2, profileId: 9, rootFolder: '/m4', tags: [1] });
+    expect(buildRequest({ kind: 'movie', tmdbId: 5 }, { seasons: [1], serverId: null })).toEqual({ mediaType: 'movie', mediaId: 5 });
+  });
+  it('shapes seasons, skipping specials and marking ones already requested', () => {
+    expect(shapeSeasons({ seasons: [{ seasonNumber: 0 }, { seasonNumber: 1, name: 'Season 1', episodeCount: 8 }, { seasonNumber: 2, episodeCount: 6 }], mediaInfo: { seasons: [{ seasonNumber: 1, status: 5 }] } }))
+      .toEqual([{ n: 1, name: 'Season 1', eps: 8, have: 'Available' }, { n: 2, name: 'Season 2', eps: 6, have: '' }]);
   });
 });

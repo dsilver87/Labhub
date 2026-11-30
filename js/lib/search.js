@@ -9,7 +9,14 @@ export const MONITOR_MOVIE = [['movieOnly', 'Movie only'], ['movieAndCollection'
 export const MIN_AVAILABILITY = [['announced', 'Announced'], ['inCinemas', 'In cinemas'], ['released', 'Released']];
 export const isArr = inst => inst.type === 'sonarr' || inst.type === 'radarr';
 export const kindOf = inst => (inst.type === 'sonarr' ? 'tv' : 'movie');
-const MAX_RESULTS = 8;
+export const PAGE = 8;
+const MAX_RESULTS = 40;
+// Merge each service's list one at a time, so the best of Sonarr and Radarr both appear first.
+export const interleave = lists => { const out = [], n = Math.max(0, ...lists.map(l => l.length)); for (let i = 0; i < n; i++) for (const l of lists) if (i < l.length) out.push(l[i]); return out; };
+// Where an instance's add choices live: a pinned set you chose, else the last ones used. Seerr keeps TV and film apart because they use different servers.
+export const defKeys = (inst, kind) => (inst.type === 'seerr' ? { pin: `${inst.id}:${kind}`, last: `seerr:${kind}` } : { pin: inst.id, last: inst.type });
+export const pinnedKeys = inst => [inst.id, `${inst.id}:tv`, `${inst.id}:movie`];
+export const pinnedOrLast = (settings, inst, kind) => { const k = defKeys(inst, kind); return settings?.pinned?.[k.pin] || settings?.addDefaults?.[k.last] || null; };
 
 const dateOf = (d, year) => { const t = Date.parse(d); return Number.isFinite(t) ? t : (+year ? Date.parse(`${year}-01-01`) : null); };
 const ratingOf = r => { const v = r && (r.value ?? r.tmdb?.value ?? r.imdb?.value); return Number.isFinite(+v) && v !== null && +v > 0 ? +v : null; };
@@ -113,10 +120,44 @@ export async function grabRelease(inst, rel) {
   catch (e) { throw new Error(e instanceof ApiError && e.status === 400 ? 'Prowlarr refused it. Check it has a download client set up' : nice(e)); }
   return 'Sent to the download client';
 }
-export async function requestSeerr(inst, result) {
+// Seerr request options. Servers, profiles and folders are read from Seerr itself, so the lists are your real ones.
+const seerrApp = kind => (kind === 'tv' ? 'sonarr' : 'radarr');
+export async function seerrServers(inst, kind) {
+  const r = await req(`${base(inst)}/api/v1/service/${seerrApp(kind)}`, { headers: H(inst) });
+  return (Array.isArray(r) ? r : []).filter(s => s && s.id != null).map(s => ({ id: s.id, name: String(s.name || `Server ${s.id}`), is4k: !!s.is4k, isDefault: !!s.isDefault,
+    profile: s.activeProfileId ?? null, root: String(s.activeDirectory || ''), tags: Array.isArray(s.activeTags) ? s.activeTags.map(Number) : [] }));
+}
+export async function seerrServer(inst, kind, id) {
+  const r = await req(`${base(inst)}/api/v1/service/${seerrApp(kind)}/${id}`, { headers: H(inst) });
+  return { profiles: (r.profiles || []).map(p => ({ id: p.id, name: String(p.name) })), roots: (r.rootFolders || []).map(x => ({ path: x.path, free: x.freeSpace })), tags: (r.tags || []).map(t => ({ id: t.id, label: String(t.label) })) };
+}
+export const shapeSeasons = r => (r?.seasons || []).filter(s => s.seasonNumber > 0).map(s => {
+  const st = (r.mediaInfo?.seasons || []).find(x => x.seasonNumber === s.seasonNumber)?.status || 0;
+  return { n: s.seasonNumber, name: String(s.name || `Season ${s.seasonNumber}`), eps: Number(s.episodeCount) || 0, have: st >= 2 ? seerrStatus(st) || 'Requested' : '' };
+});
+export async function seerrSeasons(inst, tmdbId) { return shapeSeasons(await req(`${base(inst)}/api/v1/tv/${tmdbId}`, { headers: H(inst) })); }
+// 4K only counts when a 4K server exists; then the saved server if still there, else the default one.
+export function pickSeerrServer(servers, saved) {
+  const s = saved || {}, is4k = !!s.is4k && servers.some(x => x.is4k), list = servers.filter(x => x.is4k === is4k), pick = list.find(x => x.id === s.serverId) || list.find(x => x.isDefault) || list[0] || null;
+  return { is4k, serverId: pick ? pick.id : null };
+}
+export function fillSeerr(server, detail, saved) {
+  const s = saved && server && saved.serverId === server.id ? saved : {}, has = (list, v, k) => v != null && v !== '' && list.some(x => x[k] === v);
+  const profile = has(detail.profiles, s.profile, 'id') ? s.profile : has(detail.profiles, server?.profile, 'id') ? server.profile : detail.profiles[0]?.id ?? null;
+  const root = has(detail.roots, s.root, 'path') ? s.root : has(detail.roots, server?.root, 'path') ? server.root : detail.roots[0]?.path || '';
+  const tags = (Array.isArray(s.tags) ? s.tags : server?.tags || []).filter(t => detail.tags.some(x => x.id === t));
+  return { profile, root, tags };
+}
+export function buildRequest(r, o = {}) {
+  const body = { mediaType: r.kind, mediaId: r.tmdbId };
+  if (r.kind === 'tv') body.seasons = Array.isArray(o.seasons) && o.seasons.length ? [...new Set(o.seasons.map(Number))].sort((a, b) => a - b) : 'all';
+  if (o.is4k) body.is4k = true;
+  if (o.serverId != null) { body.serverId = o.serverId; if (o.profile != null && o.profile !== '') body.profileId = Number(o.profile); if (o.root) body.rootFolder = o.root; if (o.tags?.length) body.tags = o.tags.map(Number); }
+  return body;
+}
+export async function requestSeerr(inst, result, o) {
   if (!inst.controls) throw new Error('Controls are turned off for this service');
-  const body = { mediaType: result.kind, mediaId: result.tmdbId, ...(result.kind === 'tv' ? { seasons: 'all' } : {}) };
-  try { await req(`${base(inst)}/api/v1/request`, { method: 'POST', headers: JSONH(inst), body: JSON.stringify(body) }); }
+  try { await req(`${base(inst)}/api/v1/request`, { method: 'POST', headers: JSONH(inst), body: JSON.stringify(buildRequest(result, o)) }); }
   catch (e) { throw new Error(e instanceof ApiError && e.status === 409 ? 'Already requested' : nice(e)); }
   return 'Requested';
 }

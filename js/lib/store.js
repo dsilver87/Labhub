@@ -15,7 +15,7 @@ export const storage = {
   },
   onChange(fn) { if (hasChrome && chrome.storage.onChanged) chrome.storage.onChanged.addListener((c, a) => { if (a === 'local') fn(c); }); }
 };
-export const DEFAULT_SETTINGS = { theme: 'system', iconStyle: 'logo', replaceNewTab: true, openInNewTab: true, searchView: { kind: '', sort: 'relevance', hideLib: false }, demo: false, lastSeenVersion: '', sidebarCollapsed: false, lastDash: 'all', hideAll: false, openOn: 'last', upcomingMode: 'list', heightMode: 'stack', minH: 0, maxH: 0, sideFold: {}, groupServices: false, serviceOrder: 'alpha', customOrderSet: false, appIcon: 'rack-navy', hosts: [], hostsMigrated: false, searchVia: 'arr', addDefaults: {} };
+export const DEFAULT_SETTINGS = { theme: 'system', iconStyle: 'logo', replaceNewTab: true, openInNewTab: true, searchView: { kind: '', sort: 'relevance', hideLib: false }, demo: false, lastSeenVersion: '', sidebarCollapsed: false, lastDash: 'all', hideAll: false, openOn: 'last', upcomingMode: 'list', heightMode: 'stack', minH: 0, maxH: 0, sideFold: {}, groupServices: false, serviceOrder: 'alpha', customOrderSet: false, appIcon: 'rack-navy', hosts: [], hostsMigrated: false, searchVia: 'arr', addDefaults: {}, pinned: {} };
 export const uid = () => 'i' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 export function newInstance(type, over = {}) {
   return { id: uid(), type, name: '', url: SERVICES[type]?.defaultUrl || '', extUrl: '', key: '', user: '', pass: '', entities: '', env: '', controls: false, updates: ['dsm', 'packages'], views: [], widget: true, popup: true, refresh: 60, badge: false, posters: true, icon: '', hostId: '', scheme: SERVICES[type]?.https ? 'https' : 'http', port: '', path: '', ...over };
@@ -93,6 +93,7 @@ export function migrateHosts(st) {
   st.settings.hostsMigrated = true;
 }
 export function reconcile(st) {
+  if (st.settings) { const ids = new Set((st.instances || []).map(i => i.id)), pin = st.settings.pinned && typeof st.settings.pinned === 'object' ? st.settings.pinned : {}; st.settings.pinned = Object.fromEntries(Object.entries(pin).filter(([k, v]) => v && typeof v === 'object' && ids.has(k.split(':')[0]))); }
   if (st.settings) { st.settings.hosts = sanitiseHosts(st.settings.hosts); if (!st.settings.hostsMigrated) migrateHosts(st); applyHosts(st); }
   st.popupOrder = popupOrdered(st.instances, Array.isArray(st.popupOrder) ? st.popupOrder : []).map(i => i.id);
   st.layout = allLayout(st.layout || emptyLayout(), st.instances);

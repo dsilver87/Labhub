@@ -2,6 +2,7 @@ import { h, clear, icon, svg, toggle } from './dom.js';
 import { SERVICES, TYPE_ORDER, label, hasWidget } from '../lib/services.js';
 import { newInstance, sanitiseInstance, saveState, reconcile, orderedServices, applyHosts, buildUrl, hostSuggestions, MAX_HOSTS, MAX_DASHBOARDS, uid, cleanPath } from '../lib/store.js';
 import * as L from '../lib/layout.js';
+import { pinnedKeys } from '../lib/search.js';
 import { loadInstance, requestAccess, ApiError } from '../lib/api.js';
 import { buildBackup, applyBackup, backupFileName } from '../lib/backup.js';
 import { LIB_ICONS, iconSrc } from '../lib/icons.js';
@@ -92,6 +93,10 @@ export function instancePage(app, id) {
       if (svc.controls) grid.append(...row('Controls', chk('controls', 'Allow actions from this widget'), CONTROL_HINT[inst.type] || 'Adds buttons that change things on this service. Off by default; destructive actions ask first.'));
       if (inst.type === 'synology-dsm') { const U = (k, t) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: (inst.updates ?? ['dsm', 'packages']).includes(k) ? true : null, onchange: e => { const cur = new Set(inst.updates ?? ['dsm', 'packages']); e.target.checked ? cur.add(k) : cur.delete(k); inst.updates = ['dsm', 'packages'].filter(x => cur.has(x)); } }), t);
         grid.append(...row('Updates', h('div', { style: { display: 'grid', gap: '6px' } }, U('dsm', 'Show when a DSM update is available'), U('packages', 'Show packages that have an update')), 'Needs an administrators-group user. Checked at most once an hour. If the account cannot read them, nothing is shown.')); }
+      if (['sonarr', 'radarr', 'seerr'].includes(inst.type)) { const box = h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' } });
+        const drawPin = () => { const has = pinnedKeys(inst).some(k => app.state.settings.pinned?.[k]);
+          box.replaceChildren(h('span', { class: 'sm' }, has ? 'Your saved defaults' : 'Your last choices'), has ? h('button', { class: 'btn sm', type: 'button', onclick: async () => { const p = { ...(app.state.settings.pinned || {}) }; for (const k of pinnedKeys(inst)) delete p[k]; app.state.settings.pinned = p; await saveState(app.state); drawPin(); } }, 'Clear saved defaults') : null); };
+        drawPin(); grid.append(...row('Search and add', box, 'Where the add and request forms start. Save defaults from the form with "Save as default". Until then they start from what you chose last time.')); }
       if (['sonarr', 'radarr', 'seerr', 'audiobookshelf'].includes(inst.type)) grid.append(...row('Posters', chk('posters', 'Show posters'), 'Loaded from your own server and cached on this device.'));
     }
     if (!autoGroup(inst.type)) grid.append(...row('Group', h('select', { class: 'field', onchange: e => { inst.group = e.target.value; } }, GROUPS.map(g => h('option', { value: g.key, selected: g.key === (inst.group || 'other') ? true : null }, g.name))), 'Decides its sidebar group and which ready-made dashboard (Media, Infrastructure, Acquire or Other) shows its link tile. Known services are placed automatically.'));
