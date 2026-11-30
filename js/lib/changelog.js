@@ -1,5 +1,6 @@
-export const VERSION = '0.64.1';
+export const VERSION = '0.64.2';
 export const CHANGELOG = [
+  { version: '0.64.2', date: '2026-11-30', title: 'Updates widget alignment', items: ['The rows in the Updates widget line up with the service name again (the indent from 0.64.1 is removed). Services are still set apart by space.'] },
   { version: '0.64.1', date: '2026-11-30', title: 'Updates widget layout', items: ['The line between services in the Updates widget is gone. Each service is now set apart by space, and its rows are indented slightly under its name.'] },
   { version: '0.64.0', date: '2026-11-30', title: 'Violet for group names', items: ['A second colour, violet, now names groups: the sidebar group labels (Media, Infrastructure, Acquire, Other), the group headings on Add a service, and the service names in the Updates widget (now uppercase). Cyan stays for main headings and anything you can click; status colours are unchanged.'] },
   { version: '0.63.2', date: '2026-11-30', title: 'Updates widget spacing', items: ['In the Updates widget the line under each service name is gone: a thin line now separates one service from the next, and the name sits close to its own rows.'] },
