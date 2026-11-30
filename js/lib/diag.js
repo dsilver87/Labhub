@@ -32,7 +32,7 @@ export function checksFor(inst, out) {
   const sets = [['rows', out.rows], ...(out.extra || []).map(x => [x.title || 'extra', x.rows])];
   for (const [name, rows] of sets) if (Array.isArray(rows) && rows.length) add(`${name}: rows have id and title`, rows.every(r => r.id != null && r.title), `${rows.length} row(s)`);
   if (['sonarr', 'radarr'].includes(inst.type) && out.upcoming?.length) add('Upcoming rows have dates', out.upcoming.every(r => !!r.when), `${out.upcoming.length} item(s)`);
-  if (inst.type === 'unifi') { add('Internet status readable', out.internet?.stats?.[0]?.v !== '–'); add('Speed test result present', !!out.internet?.speed, out.internet?.speed ? undefined : 'none found'); }
+  if (inst.type === 'unifi') { add('Internet status readable', out.internet?.stats?.[0]?.v !== '–'); add('Speed test result present', !!out.internet?.speed, out.internet?.speed ? undefined : 'none found'); if (out.internet?.src) add('Speed test sources', true, out.internet.src); }
   return c;
 }
 // loader(inst) and setTap(fn|null) are injected so this is testable without a network.

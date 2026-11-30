@@ -348,11 +348,13 @@ const L = {
     const b = base(inst), H = { 'X-API-KEY': inst.key, Accept: 'application/json' }, I = `${b}/proxy/network/integration/v1`;
     const sites = await req(`${I}/sites?limit=50`, { headers: H });
     const site = (sites.data || [])[0]; if (!site) throw new ApiError('http', 'No sites are visible to this API key');
-    const [dev, cli, hl] = await Promise.all([
+    const [dev, cli, hl, dv] = await Promise.all([
       req(`${I}/sites/${site.id}/devices?limit=200`, { headers: H }),
       req(`${I}/sites/${site.id}/clients?limit=200`, { headers: H }).catch(() => null),
       // The older API still carries the Internet status and the gateway's last speed test; the same key works on UniFi OS.
-      req(`${b}/proxy/network/api/s/${encodeURIComponent(site.internalReference || 'default')}/stat/health`, { headers: H }).catch(() => null)]);
+      req(`${b}/proxy/network/api/s/${encodeURIComponent(site.internalReference || 'default')}/stat/health`, { headers: H }).catch(() => null),
+      // The gateway's latest speed test is also kept on its device record.
+      req(`${b}/proxy/network/api/s/${encodeURIComponent(site.internalReference || 'default')}/stat/device`, { headers: H }).catch(() => null)]);
     const D = Array.isArray(dev.data) ? dev.data : [], C = Array.isArray(cli?.data) ? cli.data : [];
     const BAD = ['OFFLINE', 'CONNECTION_INTERRUPTED', 'ISOLATED'], up = D.filter(d => d.state === 'ONLINE'), bad = D.filter(d => BAD.includes(d.state)), upd = D.filter(d => d.firmwareUpdatable).length;
     const nm = d => d.name || d.model || 'Device', pretty = s => String(s || '').toLowerCase().replace(/_/g, ' ');
@@ -361,9 +363,14 @@ const L = {
     const clientRows = C.slice(0, 6).map(c => ({ id: c.id || c.macAddress, title: c.name || c.macAddress || 'Client', sub: c.ipAddress || '', right: c.type === 'WIRED' ? 'wired' : c.type === 'WIRELESS' ? 'wireless' : pretty(c.type) }));
     const sub = k => (Array.isArray(hl?.data) ? hl.data : []).find(x => x.subsystem === k), www = sub('www'), wan = sub('wan');
     const pick = k => www?.[k] ?? wan?.[k], st = www?.status || wan?.status, ok = st === 'ok';
-    const down = pick('xput_down'), upl = pick('xput_up'), last = +pick('speedtest_lastrun') || 0, num = v => (v !== null && v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
+    const num0 = v => (v !== null && v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
+    const ds = (Array.isArray(dv?.data) ? dv.data : []).map(d => d['speedtest-status'] || d['speedtest-status-saved'] || d.speedtest_status).filter(Boolean).find(x => num0(x.xput_download) > 0) || null;
+    const hDown = pick('xput_down'), hUp = pick('xput_up'), hLast = +pick('speedtest_lastrun') || 0, dLast = +ds?.rundate || 0;
+    // Use whichever source has the newer result (or the only one that has a result).
+    const useDev = !!ds && (!(num0(hDown) > 0) || dLast > hLast);
+    const down = useDev ? ds.xput_download : hDown, upl = useDev ? ds.xput_upload : hUp, last = useDev ? dLast : hLast, num = v => (v !== null && v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
     // The gateway reports 0 until it has run a speed test, so 0 means "no result", not a slow line.
-    const ping = [pick('speedtest_ping'), pick('latency')].map(num).find(v => v > 0) ?? null;
+    const ping = [useDev ? ds.latency : pick('speedtest_ping'), pick('speedtest_ping'), pick('latency')].map(num).find(v => v > 0) ?? null;
     const mbps = n => (n === null ? '–' : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10));
     const live = k => { const v = num(wan?.[k] ?? www?.[k]); return v === null ? null : (v * 8) / 1e6; };
     const hasNet = !!(www || wan), speed = num(down) > 0;
@@ -373,7 +380,8 @@ const L = {
       : { stats: [{ k: 'Status', v: ok ? 'Online' : st === 'warning' ? 'Degraded' : 'Offline', tone: ok ? 'ok' : st === 'warning' ? 'warn' : 'bad' },
           { k: speed ? 'Down Mbps' : 'Down now', v: speed ? mbps(num(down)) : mbps(liveDown) }, { k: speed ? 'Up Mbps' : 'Up now', v: speed ? mbps(num(upl)) : mbps(liveUp) }, { k: 'Ping', v: ping === null ? '–' : Math.round(ping) + ' ms' }],
         foot: [wan?.isp_name, wan?.wan_ip, speed ? 'speed test ' + (last ? ago(last * 1000) : 'result') : usingLive ? 'no speed test result yet, showing live traffic' : 'no speed test result yet'].filter(Boolean).join(' · '),
-        health: ok ? [] : [{ source: 'internet', type: st === 'warning' ? 'warning' : 'error', message: st === 'warning' ? 'Internet is degraded' : 'Internet is down' }], speed };
+        health: ok ? [] : [{ source: 'internet', type: st === 'warning' ? 'warning' : 'error', message: st === 'warning' ? 'Internet is degraded' : 'Internet is down' }], speed,
+        src: `health ${num(hDown) ?? '–'}/${num(hUp) ?? '–'} Mbps${hLast ? ', ' + ago(hLast * 1000) : ''}; device ${ds ? `${num(ds.xput_download) ?? '–'}/${num(ds.xput_upload) ?? '–'} Mbps${dLast ? ', ' + ago(dLast * 1000) : ''}` : 'no speedtest-status'}` };
     const gw = D.find(d => /gateway/i.test(JSON.stringify(d.features || [])) || /^(udm|ucg|uxg|ugw|usg)/i.test(d.model || ''));
     const network = { stats: [{ k: 'Clients', v: total }, { k: 'Wi-Fi', v: wifi }, { k: 'Wired', v: wired }, { k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }],
       foot: [site.name, gw?.model, bad.length ? `${bad.length} offline` : '', upd ? `${upd} firmware update${upd > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') };
