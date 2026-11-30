@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { loadInstance, act, cmpVer } from '../js/lib/api.js';
+import { viewData } from '../js/lib/views.js';
 import { newInstance } from '../js/lib/store.js';
 const json = (o, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(o) });
 beforeEach(() => { vi.restoreAllMocks(); });
@@ -83,18 +84,19 @@ describe('synology updates', () => {
     if (api === 'SYNO.Core.Package.Server') return ok({ packages: [{ id: 'Docker', version: '24.0.2-1543' }, { id: 'Plex', version: '1.0-5' }, { id: 'Other', version: '9' }] });
     return ok({ volumes: [], disks: [] }); });
   it('compares versions numerically', () => { expect(cmpVer('24.0.2-1543', '24.0.2-1535')).toBe(1); expect(cmpVer('1.0-5', '1.0-5')).toBe(0); expect(cmpVer('1.9', '1.10')).toBe(-1); });
-  it('shows a DSM update and package updates', async () => {
+  it('shows separate OS and app counts, and a combined Updates view', async () => {
     vi.stubGlobal('fetch', mk());
-    const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p' }));
-    expect(d.stats.at(-1)).toEqual({ k: 'Updates', v: 2, tone: 'warn' });
-    expect(d.extra[0].rows.map(r => r.title)).toEqual(['DSM update available', 'Container Manager']); expect(d.extra[0].rows[1].sub).toBe('24.0.2-1535 → 24.0.2-1543');
+    const i = newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p' }), d = await loadInstance(i);
+    expect(d.stats.slice(-2)).toEqual([{ k: 'OS updates', v: 1, tone: 'warn' }, { k: 'App updates', v: 1, tone: 'warn' }]); expect(d.extra).toBeUndefined();
+    const u = viewData(i, 'updates', d).extra; expect(u.map(x => x.title)).toEqual(['OS', 'Apps']);
+    expect(u[0].rows[0].title).toBe('DSM update available'); expect(u[1].rows[0]).toMatchObject({ title: 'Container Manager', sub: '24.0.2-1535 → 24.0.2-1543' });
   });
   it('honours the option and stays quiet when the account cannot read updates', async () => {
     const f = mk(); vi.stubGlobal('fetch', f);
-    const only = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p', updates: ['packages'] }));
-    expect(only.extra[0].rows.map(r => r.title)).toEqual(['Container Manager']); expect(f.mock.calls.some(c => String(c[1].body).includes('SYNO.Core.Upgrade'))).toBe(false);
+    const oi = newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p', updates: ['packages'] }), only = await loadInstance(oi);
+    expect(viewData(oi, 'updates', only).extra.map(x => x.title)).toEqual(['Apps']); expect(only.stats.at(-1).k).toBe('App updates'); expect(f.mock.calls.some(c => String(c[1].body).includes('SYNO.Core.Upgrade'))).toBe(false);
     const none = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p', updates: [] }));
-    expect(none.extra).toBeUndefined(); expect(none.stats).toHaveLength(4);
+    expect(none.updates).toEqual({ os: null, apps: null }); expect(none.stats).toHaveLength(4);
     vi.stubGlobal('fetch', vi.fn(async (u, o) => { const q = new URLSearchParams(o.body), api = q.get('api'); return api === 'SYNO.API.Auth' ? json({ success: true, data: { sid: 'S' } }) : api === 'SYNO.Core.System' ? json({ success: true, data: { model: 'X' } }) : json({ success: false, error: { code: 105 } }); }));
     const q = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p' })); expect(q.extra).toBeUndefined();
   });

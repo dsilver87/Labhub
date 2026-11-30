@@ -338,10 +338,10 @@ const L = {
         ...(O.disks || []).filter(d => d.status && !['normal', 'initialized'].includes(d.status)).map(d => ({ source: 'storage', type: 'warning', message: `${d.name || d.id || 'Disk'}: ${label(d.status).toLowerCase()}` }))];
       const want = inst.updates ?? ['dsm', 'packages'];
       const [du, pk] = await Promise.all([want.includes('dsm') ? dsmCached(inst.id + ':dsm', () => dsmUpdate(call)) : null, want.includes('packages') ? dsmCached(inst.id + ':pkg', () => dsmPackages(call)) : null]);
-      const upRows = [...(du?.available ? [{ id: 'dsm-update', title: 'DSM update available', sub: du.version, right: 'update', tone: 'warn' }] : []), ...(pk || []).slice(0, 8).map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', tone: 'warn' })), ...((pk || []).length > 8 ? [{ id: 'pkg-more', title: `+${pk.length - 8} more packages`, right: 'update', tone: 'warn' }] : [])];
-      const nUp = (du?.available ? 1 : 0) + (pk || []).length;
-      if (nUp) stats.push({ k: 'Updates', v: nUp, tone: 'warn' });
-      return { badge: bad, stats, listTitle: rows.length ? 'Volumes' : '', rows, health, foot, extra: upRows.length ? [{ title: 'Updates', rows: upRows }] : undefined };
+      const nOs = du?.available ? 1 : 0, nApp = (pk || []).length;
+      if (nOs) stats.push({ k: 'OS updates', v: nOs, tone: 'warn' });
+      if (nApp) stats.push({ k: 'App updates', v: nApp, tone: 'warn' });
+      return { badge: bad, stats, listTitle: rows.length ? 'Volumes' : '', rows, health, foot, updates: { os: du ? { available: !!du.available, version: du.version } : null, apps: pk } };
     } finally { req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'logout', session: 'Core', _sid: sid })).catch(() => {}); }
   },
   async unifi(inst) {

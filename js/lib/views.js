@@ -5,6 +5,14 @@ import { normalise, normaliseDash, visible } from './layout.js';
 const stats = { key: 'stats', label: 'Stats', size: 'S', pick: d => ({ stats: d.stats, foot: d.foot, health: d.health }) };
 const main = (key, label, controls = false) => ({ key, label, pick: d => ({ rows: d.rows, listTitle: label, controls: controls ? d.controls : undefined }) });
 const extra0 = (key, label, controls = false) => ({ key, label, pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: label, controls: controls ? d.controls : undefined }) });
+// Synology: one Updates widget with an OS section and an Apps section. A section is left out when its check is off or unreadable.
+export const synoUpdates = u => {
+  const extra = [];
+  if (u?.os) extra.push({ title: 'OS', rows: [u.os.available ? { id: 'dsm-update', title: 'DSM update available', sub: u.os.version, right: 'update', tone: 'warn' } : { id: 'dsm-ok', title: 'DSM is up to date' }] });
+  if (u?.apps) extra.push({ title: 'Apps', rows: u.apps.length ? u.apps.map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', tone: 'warn' })) : [{ id: 'pkg-ok', title: 'All packages are up to date' }] });
+  return extra;
+};
+const updatesView = { key: 'updates', label: 'Updates', size: 'M', pick: d => { const extra = synoUpdates(d.updates); return { extra, foot: extra.length ? '' : 'Updates are turned off for this service, or the account cannot read them.' }; } };
 const COMBINED = 'combined', COMBINED_ID = 'combined#upcoming', COMBINED_TITLE = 'Upcoming · Sonarr + Radarr';
 export const SEARCH = 'search', SEARCH_ID = 'combined#search', SEARCH_TITLE = 'Search and add';
 const searchView = { key: SEARCH, label: SEARCH_TITLE, size: 'M', pick: () => ({}) };
@@ -15,7 +23,7 @@ export const VIEWS = {
   seerr: [main('requests', 'Requests'), stats, searchView],
   plex: [main('streams', 'Streams'), stats], jellyfin: [main('streams', 'Streams'), extra0('latest', 'Recently added'), stats], tautulli: [main('streams', 'Streams'), stats],
   dockhand: [main('environments', 'Environments'), extra0('containers', 'Containers', true), stats],
-  proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats],
+  proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats, updatesView],
   audiobookshelf: [main('list', 'Continue listening'), stats], kavita: [main('list', 'Recently added'), stats],
   prowlarr: [main('health', 'Health'), stats, searchView], 'home-assistant': [main('entities', 'Entities'), stats],
   unraid: [main('disks', 'Disks'), stats], 'uptime-kuma': [main('monitors', 'Monitors'), stats], tailscale: [main('devices', 'Devices'), stats], immich: [main('libraries', 'Libraries'), stats],
