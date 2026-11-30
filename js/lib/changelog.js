@@ -1,5 +1,6 @@
-export const VERSION = '0.63.2';
+export const VERSION = '0.64.0';
 export const CHANGELOG = [
+  { version: '0.64.0', date: '2026-11-30', title: 'Violet for group names', items: ['A second colour, violet, now names groups: the sidebar group labels (Media, Infrastructure, Acquire, Other), the group headings on Add a service, and the service names in the Updates widget (now uppercase). Cyan stays for main headings and anything you can click; status colours are unchanged.'] },
   { version: '0.63.2', date: '2026-11-30', title: 'Updates widget spacing', items: ['In the Updates widget the line under each service name is gone: a thin line now separates one service from the next, and the name sits close to its own rows.'] },
   { version: '0.63.1', date: '2026-11-30', title: 'Updates widget headings', items: ['In the Updates widget each service name is now larger and bolder than its rows, with a line under it, and the checked time sits at the right edge, apart from the name.'] },
   { version: '0.63.0', date: '2026-11-30', title: 'Updates widget: up to date and checked', items: ['Every service in the Updates widget now has its own section. A service with nothing pending shows a green Up to date row (listed after the ones with updates) instead of a note at the bottom.', 'Each section says when it was last checked, such as checked 12 min ago. Synology\'s update check is cached for an hour, so its time can be older than the widget\'s.'] },

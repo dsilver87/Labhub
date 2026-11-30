@@ -1,7 +1,7 @@
 /* Extension layer. shared.css is the canonical copy and is not edited here: this file maps it and adds what only this app needs. */
-:root{--logo-filter:url(#hd-cyan-light)}
-:root[data-theme=dark]{--logo-filter:url(#hd-cyan-dark)}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){--logo-filter:url(#hd-cyan-dark)}}
+:root{--logo-filter:url(#hd-cyan-light);--violet:#6d4fd6}
+:root[data-theme=dark]{--logo-filter:url(#hd-cyan-dark);--violet:#b9a8ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--logo-filter:url(#hd-cyan-dark);--violet:#b9a8ff}}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--text);line-height:1.45}
 :where(button,input,select,textarea){font:inherit}:where(button){color:inherit}
@@ -141,7 +141,7 @@ dialog.about{width:min(460px,94vw);max-width:none;padding:22px 24px;border-radiu
 .hlth{display:flex;flex-direction:column;gap:6px}.state.warn{background:color-mix(in srgb,var(--warn,#b45309) 14%,transparent);border:1px solid color-mix(in srgb,var(--warn,#b45309) 45%,transparent)}.state.info{background:var(--surface2);border:1px solid var(--rule)}
 
 .icpair{display:inline-flex;align-items:center;gap:4px}
-.subhead{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:4px;width:calc(100% - 16px);margin:8px 8px 2px;padding:2px 6px;font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);cursor:pointer;border-radius:3px}
+.subhead{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:4px;width:calc(100% - 16px);margin:8px 8px 2px;padding:2px 6px;font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--violet);cursor:pointer;border-radius:3px}
 .subhead .chv{display:inline-flex;opacity:.6;transition:transform .12s}.subhead.folded .chv{transform:rotate(-90deg)}.subhead .scount{font-weight:400;color:var(--faint);letter-spacing:0}
 .subhead:hover{background:var(--hover)}.subhead:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .subhead.folded .gn{opacity:.7}.subhead .scount{margin-left:auto}
@@ -185,4 +185,4 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 .addtiles .tname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .addtiles{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .svchead{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:0 0 2px;padding-top:14px;border-top:1px solid var(--border)}header+.svchead{margin-top:6px;padding-top:0;border-top:0}.list+.svchead{margin-top:14px}
-.svcname{font-size:14px;font-weight:600;color:var(--text)}.svcat{font-size:12px;color:var(--faint);margin-left:auto}
+.svcname{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--violet)}.lt.grp{color:var(--violet);font-weight:600}.svcat{font-size:12px;color:var(--faint);margin-left:auto}
