@@ -1,6 +1,7 @@
 import { h, clear, icon, svg } from './dom.js';
-import { loadState, saveState, orderedServices } from '../lib/store.js';
-import { label, openUrl } from '../lib/services.js';
+import { loadState, saveState, orderedServices, getCache } from '../lib/store.js';
+import { label, openUrl, hasWidget } from '../lib/services.js';
+import { errLabel, sentence } from '../lib/status.js';
 import { VERSION } from '../lib/changelog.js';
 import { DEMO_INSTANCES } from '../lib/demo.js';
 import { createDashboard } from './dashboard.js';
@@ -105,9 +106,12 @@ function settingsList() {
   const card = h('div', { class: 'card' });
   const draw = () => {
     const st = app.state, custom = st.settings.serviceOrder === 'custom', l = orderedServices(st.instances, st.settings, st.popupOrder), save = () => saveState(st);
-    const row = i => h('div', { class: 'item prow', 'data-id': i.id, style: custom ? { padding: '4px 0' } : null }, custom ? h('span', { class: 'grip', draggable: 'true', tabindex: '0', role: 'button', title: 'Drag to reorder, or press Alt+Up / Alt+Down', 'aria-label': 'Reorder ' + label(i) + ' (drag, or Alt+Up / Alt+Down)' }, svg('grip')) : null, icon(i, st.settings.iconStyle, 20), h('div', { class: 'tx' }, h('div', { class: 'ti' }, label(i)), h('div', { class: 'su' }, i.url)), h('a', { class: 'btn sm', href: '#/settings/' + i.id }, 'Edit'));
+    const slots = [], row = i => { const pill = h('span'), su = h('div', { class: 'su' }, i.url); slots.push({ i, pill, su }); return h('div', { class: 'item prow', 'data-id': i.id, style: custom ? { padding: '4px 0' } : null }, custom ? h('span', { class: 'grip', draggable: 'true', tabindex: '0', role: 'button', title: 'Drag to reorder, or press Alt+Up / Alt+Down', 'aria-label': 'Reorder ' + label(i) + ' (drag, or Alt+Up / Alt+Down)' }, svg('grip')) : null, icon(i, st.settings.iconStyle, 20), h('div', { class: 'tx' }, h('div', { class: 'ti' }, label(i)), su), pill, h('a', { class: 'btn sm', href: '#/settings/' + i.id }, 'Edit')); };
     card.replaceChildren(h('h3', {}, 'Services'), ...(custom && l.length ? [h('div', { class: 'sm muted', style: { margin: 0 } }, 'Drag to set your order' + (st.settings.groupServices ? ' within each group.' : '.'))] : []),
       ...(l.length ? groupedLists(st.settings, l, 'svc-', row, { redraw: draw, save, wrap: custom ? dragWrap(st, l, draw) : undefined }) : [h('div', { class: 'muted' }, 'No services yet.')]), h('div', {}, h('a', { class: 'btn primary', href: '#/settings/new' }, '+ Add service or instance')));
+    // The last result of each refresh: a pill, and the reason under the address when it failed. No extra requests.
+    if (!st.settings.demo || st.instances.length) getCache().then(c => slots.forEach(({ i, pill, su }) => { const x = c[i.id]; if (!x || !hasWidget(i)) return;
+      if (x.error) { pill.className = 'chip pill pill-bad'; pill.textContent = x.kind === 'auth' ? 'Sign-in' : x.kind === 'timeout' ? 'Timeout' : 'Unavailable'; su.append(h('div', { class: 'err' }, sentence(x.error))); } else if (x.data) { pill.className = 'chip pill pill-ok'; pill.textContent = 'Online'; } }));
   };
   draw(); return card;
 }

@@ -3,6 +3,7 @@ import { h, icon, svg, posterURL } from './dom.js';
 import { label, openUrl, SERVICES } from '../lib/services.js';
 import { ago } from '../lib/format.js';
 import { SIZES } from '../lib/layout.js';
+import { errLabel, sentence } from '../lib/status.js';
 import { viewData, itemTitle } from '../lib/views.js';
 
 function poster(inst, row, st) {
@@ -37,7 +38,21 @@ function healthEl(list) {
 // Widget header: grip, title, then either the open link or (in edit mode) size and hide controls.
 // In Edit layout, controls that are hidden while editing keep their space, so a widget is the same height as it is live.
 const ghost = (ctx, el) => { if (ctx.editing) { el.style.visibility = 'hidden'; el.setAttribute('aria-hidden', 'true'); el.inert = true; } return el; };
-function headEl(ctx, wid, size, ic, title, link, extra, insts = [], ts = 0) {
+// A failed service shows a small red pill in the header (the widget keeps its height); click it for the reason and a Retry.
+const ERR_OPEN = new Set(); // widgets whose reason popover is open; it survives the redraw after a refresh
+function errPill(ctx, wid, insts, err) {
+  const wrap = h('span', { class: 'errwrap' }), msg = `${sentence(err.text)}${err.hasData ? ' Showing last data.' : ''}`;
+  const pop = () => h('div', { class: 'errpop', role: 'status' }, h('b', {}, errLabel(err.kind)), h('div', {}, msg), ctx.refresh ? h('button', { class: 'btn sm', type: 'button', onclick: () => { ERR_OPEN.delete(wid); wrap.querySelector('.errpop')?.remove(); ctx.refresh(insts); } }, 'Retry') : null);
+  const close = e => { if (!wrap.isConnected) { document.removeEventListener('click', close, true); return; } if (!wrap.contains(e.target)) { ERR_OPEN.delete(wid); wrap.querySelector('.errpop')?.remove(); document.removeEventListener('click', close, true); } };
+  const btn = h('button', { class: 'chip pill pill-bad errpill', type: 'button', title: msg, 'aria-label': `${errLabel(err.kind)}. ${msg}`, 'aria-haspopup': 'true', onclick: () => {
+    if (ERR_OPEN.has(wid)) { ERR_OPEN.delete(wid); wrap.querySelector('.errpop')?.remove(); return; }
+    ERR_OPEN.add(wid); wrap.append(pop()); setTimeout(() => document.addEventListener('click', close, true), 0);
+  } }, err.kind === 'auth' ? 'Sign-in' : err.kind === 'timeout' ? 'Timeout' : 'Error');
+  wrap.append(btn);
+  if (ERR_OPEN.has(wid)) { wrap.append(pop()); setTimeout(() => document.addEventListener('click', close, true), 0); }
+  return wrap;
+}
+function headEl(ctx, wid, size, ic, title, link, extra, insts = [], ts = 0, err = null) {
   const spin = insts.some(i => ctx.busy?.has(i.id));
   const rbtn = !ctx.editing && ctx.refresh && !ctx.demo ? h('button', { class: 'btn sm iconbtn' + (spin ? ' spin' : ''), type: 'button', 'aria-label': 'Refresh', title: 'Refresh', disabled: spin ? true : null, onclick: () => ctx.refresh(insts) }, svg('refresh', 14)) : null;
   return h('header', { class: 'compact' },
@@ -45,13 +60,13 @@ function headEl(ctx, wid, size, ic, title, link, extra, insts = [], ts = 0) {
     h('h2', {}, ic, h('span', { class: 't' }, title)), extra || null,
     ctx.editing ? [h('span', { class: 'seg', role: 'group', 'aria-label': 'Size' }, SIZES.map(s => h('button', { type: 'button', class: s === size ? 'on' : '', 'aria-label': 'Size ' + s, 'aria-pressed': s === size, onclick: () => ctx.setSize(wid, s) }, s))),
       h('button', { class: 'btn sm', type: 'button', 'aria-label': ctx.hideLabel || 'Hide', title: ctx.hideLabel || 'Hide', onclick: () => ctx.hide(wid) }, svg(ctx.hideLabel ? 'x' : 'eyeoff'))]
-      : [ts ? h('span', { class: 'upd', title: 'Updated ' + ago(ts) }, ago(ts).replace(/ ago$/, '')) : null, rbtn, link]);
+      : [err ? errPill(ctx, wid, insts, err) : null, ts ? h('span', { class: 'upd', title: 'Updated ' + ago(ts) }, ago(ts).replace(/ ago$/, '')) : null, rbtn, link]);
 }
 // A small tile for services that have no data to show: icon, name and an Open link.
 export function linkEl(inst, ctx, wid) {
   const size = ctx.layout.sizes[wid] || 'S', c = { ...ctx, refresh: null }, url = openUrl(inst);
   let host = ''; try { host = new URL(url).host; } catch { /* not a URL */ }
-  return h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': label(inst) },
+  return h('section', { class: `w ${size}${st.error && d ? ' stale' : ''}`, 'data-id': wid, 'aria-label': label(inst) },
     headEl(c, wid, size, icon(inst, ctx.settings.iconStyle, 18), label(inst), url ? h('a', { class: 'sm', href: url, target: ctx.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, 'Open ↗') : null, null, []),
     host ? h('div', { class: 'foot-note' }, host) : null);
 }
@@ -84,10 +99,10 @@ export function widgetEl(inst, ctx0, view = null, wid = inst.id) {
   // The service name is the link to the service itself; the cog goes to its settings.
   const ttl = itemTitle(inst, view, label(inst)), url = openUrl(inst);
   const head = headEl(ctx, wid, size, icon(inst, ctx.settings.iconStyle, 18), url && !ctx.editing ? h('a', { class: 'tl', href: url, target: ctx.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener', title: `Open ${label(inst)}` }, ttl) : ttl,
-    ctx.editing ? null : h('a', { class: 'btn sm iconbtn', href: '#/settings/' + inst.id, 'aria-label': `Settings for ${label(inst)}`, title: 'Settings' }, svg('cog', 14)), null, [inst], st.ts);
+    ctx.editing ? null : h('a', { class: 'btn sm iconbtn', href: '#/settings/' + inst.id, 'aria-label': `Settings for ${label(inst)}`, title: 'Settings' }, svg('cog', 14)), null, [inst], st.ts, st.error ? { kind: st.kind, text: st.error, hasData: !!st.data } : null);
   const body = [];
   const d = viewData(inst, view, st.data);
-  if (st.error) body.push(h('div', { class: 'state bad' }, h('b', {}, st.kind === 'auth' ? 'Sign-in failed. ' : st.kind === 'timeout' ? 'Not responding. ' : 'Unavailable. '), st.error, st.data ? ' Showing last data.' : ''));
+  if (st.error && !d) body.push(h('div', { class: 'state bad' }, h('b', {}, errLabel(st.kind) + '. '), sentence(st.error))); // with last data the header pill says it, so the body keeps its height
   if (d) {
     if (d.health?.length) body.push(healthEl(d.health));
     if (d.stats?.length) body.push(h('div', { class: 'stats' }, d.stats.map(s => h('div', { class: 'stat' }, h('div', { class: 'v tone-' + (s.tone || 'none') }, s.v), h('div', { class: 'k' }, s.k)))));

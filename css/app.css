@@ -172,3 +172,5 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 .barrow{display:flex;align-items:center;gap:8px;margin-top:4px}.barrow .bar{flex:1;margin-top:0}.barrow .bl{font-size:var(--fs-sm);font-weight:600;min-width:52px;text-align:right}
 .item.vol .tx{flex:1}.vtop{display:flex;align-items:center;gap:8px}.item .vtop .chip.pill{width:auto;padding:2px 8px}
 .chip.pill-off{background:var(--tint);color:var(--muted)}
+.errwrap{display:inline-flex;margin-right:4px}header.compact{position:relative}.chip.errpill{cursor:pointer;border:0;padding:2px 8px;font-family:inherit}.errpop{position:absolute;left:0;right:0;top:calc(100% - 4px);z-index:20;box-sizing:border-box;padding:10px;border-radius:6px;background:var(--surface2);border:1px solid var(--bad-bd);box-shadow:0 6px 18px rgba(0,0,0,.35);font-size:var(--fs-sm);display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:400}.errpop b{font-weight:600}
+.w.stale>:not(header){opacity:.6}.item .su .err{color:var(--err)}.tile .edot{width:8px;height:8px;border-radius:50%;background:var(--err);flex:none}
