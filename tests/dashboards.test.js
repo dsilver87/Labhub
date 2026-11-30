@@ -403,3 +403,15 @@ describe('the Acquire service group', () => {
     const lay = presetLayout(PRESETS.find(p => p.key === 'downloads'), list); expect(lay.order).toContain('c');
   });
 });
+
+describe('Add widget on ready-made dashboards', () => {
+  it('offers only the dashboard\'s own group, plus Search and the arr queues on Acquire', async () => {
+    const { fitsPreset } = await import('../js/lib/presets.js'), { widgetItems } = await import('../js/lib/views.js'), { newInstance } = await import('../js/lib/store.js');
+    const list = [newInstance('sonarr', { id: 's' }), newInstance('radarr', { id: 'r' }), newInstance('seerr', { id: 'q' }), newInstance('nzbget', { id: 'n' }), newInstance('plex', { id: 'x' }), newInstance('proxmox', { id: 'p' }), newInstance('custom', { id: 'c', name: 'Router', group: 'other', url: 'http://r' })];
+    const on = key => widgetItems(list).filter(it => fitsPreset(it, key)).map(it => it.id);
+    expect(on('infra')).toEqual(expect.arrayContaining(['p'])); for (const id of ['s', 'x', 'q', 'n', 'combined#search']) expect(on('infra')).not.toContain(id);
+    expect(on('media')).toEqual(expect.arrayContaining(['s', 'x', 'combined#upcoming'])); for (const id of ['q', 'n', 'p', 'combined#search']) expect(on('media')).not.toContain(id);
+    expect(on('downloads')).toEqual(expect.arrayContaining(['combined#search', 'q', 'n', 's#queue', 'r#queue'])); for (const id of ['s', 'x', 'p', 'combined#upcoming']) expect(on('downloads')).not.toContain(id);
+    expect(on('other')).toEqual(['c']);
+  });
+});

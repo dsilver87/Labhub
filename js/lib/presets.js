@@ -23,6 +23,12 @@ export const presetOf = d => PRESETS.find(p => p.key === d?.preset) || null;
 export const presetId = key => 'preset-' + key;
 export const isPresetShown = (dashboards, key) => (dashboards || []).some(d => d.preset === key && !d.hidden);
 const ARR = ['sonarr', 'radarr'], DL = ['seerr', 'nzbget', 'sabnzbd', 'prowlarr']; // services whose widgets live on Acquire rather than Media
+// Which widgets a ready-made dashboard offers in Add widget: its own group, plus Search and add and the Sonarr/Radarr queues on Acquire.
+export function fitsPreset(it, key) {
+  if (it.view === 'search') return key === 'downloads';
+  if (key === 'downloads' && it.view === 'queue' && (it.insts || [it.inst]).every(i => ARR.includes(i.type))) return true;
+  return (it.insts || [it.inst]).some(i => groupOf(i) === key);
+}
 // One widget per matching service (what All would show). Media is arranged differently: the combined Upcoming widget, then Stats and Queue
 // widgets for Sonarr and Radarr instead of their Overviews, so upcoming items are not repeated.
 export function presetLayout(preset, instances) {

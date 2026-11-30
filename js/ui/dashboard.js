@@ -6,7 +6,7 @@ import { loadInstance, ping, hasAccess } from '../lib/api.js';
 import { getCache, setCache, saveState, uid, MAX_DASHBOARDS, reconcile } from '../lib/store.js';
 import { widgetEl, combinedEl, linkEl, searchEl } from './widgets.js';
 import { createSearch, searchEnv } from './search.js';
-import { presetOf, resetPreset } from '../lib/presets.js';
+import { presetOf, resetPreset, fitsPreset } from '../lib/presets.js';
 import { heightCfg, rowSpan } from '../lib/heights.js';
 import { addHandles } from './resize.js';
 import { ago } from '../lib/format.js';
@@ -126,8 +126,8 @@ export function createDashboard(app) {
     root.replaceChildren(...frag); sizeGrid(grid, lay); sync(); search.refresh(); keep?.focus();
   }
   function addTray(lay, d) {
-    const missing = items().filter(i => !lay.order.includes(i.id)), dz = defaultSizes(app.instances());
-    if (!missing.length) return h('section', { class: 'tray' }, h('div', { class: 'foot-note' }, 'Every available widget is already on this dashboard.'));
+    const pk = presetOf(d)?.key, missing = items().filter(i => !lay.order.includes(i.id) && (!pk || fitsPreset(i, pk))), dz = defaultSizes(app.instances());
+    if (!missing.length) return h('section', { class: 'tray' }, h('div', { class: 'foot-note' }, pk ? `Every ${d.name} widget is already on this dashboard. Make a custom dashboard to mix in others.` : 'Every available widget is already on this dashboard.'));
     const by = new Map(); for (const it of missing) { const k = it.combined ? 'combined' : it.inst.id; by.set(k, [...(by.get(k) || []), it]); }
     const addOne = it => { draft = L.add(draft, it.id, dz[it.id]); };
     return h('section', { class: 'tray' }, h('h3', { class: 'lt', style: { margin: 0 } }, 'Add widget to ' + d.name),
