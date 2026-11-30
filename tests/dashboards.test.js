@@ -479,3 +479,6 @@ describe('Updates dashboard and widget', () => {
     expect(collectAppUpdates([d1], {}).loading).toBe(true); expect(collectAppUpdates([sy], { sy: { data: { appUpdates: [] } } })).toMatchObject({ pending: 0, groups: [], current: [expect.anything()] });
   });
 });
+
+import { DEFAULT_SETTINGS as DS2 } from '../js/lib/store.js';
+describe('service counts setting', () => { it('is on by default', () => { expect(DS2.showCounts).toBe(true); }); });

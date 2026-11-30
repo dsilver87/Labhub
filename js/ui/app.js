@@ -57,7 +57,7 @@ function drawSide() {
 }
 function svcBlocks(list) {
   const rowOf = i => h('a', { class: 'row', href: openUrl(i) || '#', target: app.state.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener', title: label(i) }, icon(i, app.state.settings.iconStyle, 20), h('span', { class: 'nm' }, label(i)),
-      (app.cacheBadge?.[i.id] > 0) ? h('span', { class: 'pill' }, app.cacheBadge[i.id]) : null, h('span', { class: 'dot ' + (app.status[i.id] || ''), title: app.status[i.id] === 'ok' ? 'Reachable' : app.status[i.id] === 'bad' ? 'Unreachable' : 'Unknown' }));
+      (app.state.settings.showCounts !== false && app.cacheBadge?.[i.id] > 0) ? h('span', { class: 'pill' }, app.cacheBadge[i.id]) : null, h('span', { class: 'dot ' + (app.status[i.id] || ''), title: app.status[i.id] === 'ok' ? 'Reachable' : app.status[i.id] === 'bad' ? 'Unreachable' : 'Unknown' }));
   if (!app.state.settings.groupServices) return list.map(rowOf);
   if (app.state.settings.sidebarCollapsed) return groupServices(list).flatMap((g, n) => [...(n ? [h('div', { class: 'sepline' })] : []), ...g.items.map(rowOf)]);
   return groupServices(list).flatMap(g => {

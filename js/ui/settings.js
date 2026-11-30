@@ -170,6 +170,7 @@ export function generalPage(app, servicesCard, tab = 'services') {
           onclick: async () => { s.appIcon = key; setAppIcon(s); refreshAppIcons(); await save(); stay(); } }, h('img', { src: `icons/app/${key}-48.png`, width: 32, height: 32, alt: '' }), h('span', {}, name))))));
   const behaviour = h('div', { class: 'card' }, h('h3', {}, 'Behaviour'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.openInNewTab ? true : null, onchange: async e => { s.openInNewTab = e.target.checked; await save(); } }), 'Open service links in a new tab'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.showCounts !== false ? true : null, onchange: async e => { s.showCounts = e.target.checked; await save(); app.rebuild(false); } }), 'Show counts on services in the sidebar and popup (the status dots always show)'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.demo ? true : null, onchange: async e => { s.demo = e.target.checked; await save(); app.go('#/'); } }), 'Demo mode (show sample data instead of calling your servers)'));
   const layoutCard = h('div', { class: 'card' }, h('h3', {}, 'Services layout'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'How services are grouped and ordered in the sidebar, toolbar popup and Settings.'),
       h('div', { class: 'lt' }, 'Grouping'),
