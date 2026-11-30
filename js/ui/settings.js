@@ -94,7 +94,7 @@ export function instancePage(app, id) {
         grid.append(...row('Updates', h('div', { style: { display: 'grid', gap: '6px' } }, U('dsm', 'Show when a DSM update is available'), U('packages', 'Show packages that have an update')), 'Needs an administrators-group user. Checked at most once an hour. If the account cannot read them, nothing is shown.')); }
       if (['sonarr', 'radarr', 'seerr', 'audiobookshelf'].includes(inst.type)) grid.append(...row('Posters', chk('posters', 'Show posters'), 'Loaded from your own server and cached on this device.'));
     }
-    if (!autoGroup(inst.type)) grid.append(...row('Group', h('select', { class: 'field', onchange: e => { inst.group = e.target.value; } }, GROUPS.map(g => h('option', { value: g.key, selected: g.key === (inst.group || 'other') ? true : null }, g.name))), 'Decides its sidebar group and which ready-made dashboard (Media, Infrastructure or Other) shows its link tile. Known services are placed automatically.'));
+    if (!autoGroup(inst.type)) grid.append(...row('Group', h('select', { class: 'field', onchange: e => { inst.group = e.target.value; } }, GROUPS.map(g => h('option', { value: g.key, selected: g.key === (inst.group || 'other') ? true : null }, g.name))), 'Decides its sidebar group and which ready-made dashboard (Media, Infrastructure, Acquire or Other) shows its link tile. Known services are placed automatically.'));
     if (inst.type === 'custom') grid.append(...row('Icon', iconPicker(inst), 'Pick a logo, or upload your own image. Uploads are resized small and stored with this service.'));
     grid.append(...row('Toolbar popup', toggle(inst.popup !== false, v => { inst.popup = v; }, ['Show', 'Hide'], 'Show in the toolbar popup'), 'Show this service in the toolbar popup. Order the list under General → Popup.'));
     const status = h('div', {});
@@ -168,7 +168,7 @@ export function generalPage(app, servicesCard) {
     hostsCard(app),
     h('div', { class: 'card' }, h('h3', {}, 'Services layout'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'How services are grouped and ordered in the sidebar, toolbar popup and Settings.'),
       h('div', { class: 'lt' }, 'Grouping'),
-      h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Grouping' }, [[false, 'All together', 'One list.'], [true, 'Split into groups', 'Media, Infrastructure and Other, each foldable. Custom links choose their group in their own settings.']].map(([v, t, d]) =>
+      h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Grouping' }, [[false, 'All together', 'One list.'], [true, 'Split into groups', 'Media, Infrastructure, Acquire and Other, each foldable. Custom links choose their group in their own settings.']].map(([v, t, d]) =>
         h('div', { class: 'opt' + (!!s.groupServices === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': !!s.groupServices === v, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },
           onclick: async () => { s.groupServices = v; await save(); app.go('#/settings'); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))),
       h('div', { class: 'lt', style: { marginTop: '4px' } }, 'Order'),

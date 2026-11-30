@@ -146,14 +146,14 @@ describe('preset dashboards', () => {
     expect(r.instances.find(i => i.id === 's').views).toEqual(expect.arrayContaining(['combined', 'stats']));
     expect(st.dashboards).toHaveLength(0);
   });
-  it('Downloads leads with Search and add, then requests, queues, downloaders and Prowlarr, and is not a sidebar group', () => {
+  it('Acquire leads with Search and add, then requests, queues, downloaders and Prowlarr, and is a sidebar group', () => {
     const st = { instances: [mkI('s', 'sonarr'), mkI('r', 'radarr'), mkI('q', 'seerr'), mkI('n', 'nzbget'), mkI('b', 'sabnzbd'), mkI('w', 'prowlarr'), mkI('x', 'plex')], dashboards: [] }, r = setPreset(st, 'downloads', true);
     expect(r.dashboards[0].preset).toBe('downloads');
     expect(r.dashboards[0].layout.order).toEqual(['combined#search', 'q', 's#queue', 'r#queue', 'n', 'b', 'w']);
     expect(r.dashboards[0].layout.sizes['combined#search']).toBe('L');
     expect(r.instances.find(i => i.id === 's').views).toContain('queue');
     const m = setPreset(st, 'media', true).dashboards[0].layout.order; expect(m).toContain('x'); for (const id of ['q', 'n', 'b', 'w', 's#queue']) expect(m).not.toContain(id);
-    expect(groupOf({ type: 'nzbget' })).toBe('media'); expect(grp(st.instances).map(g => g.key)).toEqual(['media']);
+    expect(groupOf({ type: 'nzbget' })).toBe('downloads'); expect(groupOf({ type: 'sonarr' })).toBe('media'); expect(grp(st.instances).map(g => [g.key, g.items.map(i => i.type)])).toEqual([['media', ['sonarr', 'radarr', 'plex']], ['downloads', ['seerr', 'nzbget', 'sabnzbd', 'prowlarr']]]);
   });
   it('the Acquire preset renames a saved 0.27.0 Downloads dashboard but keeps custom names', () => {
     const st = { instances: [mkI('s', 'sonarr')], dashboards: [] }, d = setPreset(st, 'downloads', true).dashboards[0];
@@ -391,5 +391,15 @@ describe('unifi defaults', () => {
   it('new UniFi services use https, others http', async () => {
     const { newInstance } = await import('../js/lib/store.js');
     expect(newInstance('unifi').scheme).toBe('https'); expect(newInstance('sonarr').scheme).toBe('http');
+  });
+});
+
+describe('the Acquire service group', () => {
+  it('orders groups Media, Infrastructure, Acquire, Other and lets custom links join Acquire', async () => {
+    const { groupServices } = await import('../js/lib/presets.js'), { newInstance } = await import('../js/lib/store.js'), { sanitiseInstance } = await import('../js/lib/store.js');
+    const list = [newInstance('custom', { id: 'c', name: 'Tdarr', group: 'downloads', url: 'http://t' }), newInstance('proxmox', { id: 'p' }), newInstance('sonarr', { id: 's' }), newInstance('seerr', { id: 'q' }), newInstance('custom', { id: 'o', name: 'X' })];
+    expect(groupServices(list).map(g => g.key)).toEqual(['media', 'infra', 'downloads', 'other']);
+    expect(sanitiseInstance({ ...list[0], group: 'downloads' }).group).toBe('downloads');
+    const lay = presetLayout(PRESETS.find(p => p.key === 'downloads'), list); expect(lay.order).toContain('c');
   });
 });

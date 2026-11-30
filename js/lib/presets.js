@@ -4,14 +4,14 @@ import { hasWidget } from './services.js';
 export const MAX_DASHBOARDS_ALL = 12;
 export const PRESETS = [
   { key: 'media', name: 'Media', icon: 'film', blurb: 'One combined Upcoming widget, Sonarr and Radarr stats, then streams, photos, subtitles and books.',
-    types: ['sonarr', 'radarr', 'seerr', 'plex', 'jellyfin', 'immich', 'tautulli', 'nzbget', 'sabnzbd', 'prowlarr', 'bazarr', 'audiobookshelf', 'kavita', 'grimmory'] },
+    types: ['sonarr', 'radarr', 'plex', 'jellyfin', 'immich', 'tautulli', 'bazarr', 'audiobookshelf', 'kavita', 'grimmory'] },
   { key: 'infra', name: 'Infrastructure', icon: 'server', blurb: 'Proxmox, Synology, Unraid, UniFi, Uptime Kuma, Tailscale, Nginx Proxy Manager, Dockhand, Home Assistant and Pi-hole.',
     types: ['proxmox', 'synology-dsm', 'unifi', 'unraid', 'uptime-kuma', 'tailscale', 'nginx-proxy-manager', 'dockhand', 'home-assistant', 'pi-hole'] },
-  // Acquire (key 'downloads' is kept so saved dashboards still match) is a dashboard only: it has no service types, so it never becomes a sidebar group.
-  { key: 'downloads', name: 'Acquire', icon: 'searchadd', blurb: 'Search and add, requests, Sonarr and Radarr queues, NZBGet and SABnzbd, and Prowlarr.', types: [] },
-  { key: 'other', name: 'Other', icon: 'grid', blurb: 'Custom links and anything not covered by Media or Infrastructure, as link tiles.', types: [] }];
+  // Acquire (key 'downloads' is kept so saved dashboards still match). Its services form the Acquire sidebar group; Sonarr and Radarr stay in Media, and Acquire shows their queues.
+  { key: 'downloads', name: 'Acquire', icon: 'searchadd', blurb: 'Search and add, requests, Sonarr and Radarr queues, NZBGet and SABnzbd, and Prowlarr.', types: ['seerr', 'nzbget', 'sabnzbd', 'prowlarr'] },
+  { key: 'other', name: 'Other', icon: 'grid', blurb: 'Custom links and anything not covered by Media, Infrastructure or Acquire, as link tiles.', types: [] }];
 // Sidebar grouping. Known service types are placed by the preset type lists; only custom links (and any unrecognised type) carry their own `group`.
-export const GROUPS = [{ key: 'media', name: 'Media' }, { key: 'infra', name: 'Infrastructure' }, { key: 'other', name: 'Other' }];
+export const GROUPS = [{ key: 'media', name: 'Media' }, { key: 'infra', name: 'Infrastructure' }, { key: 'downloads', name: 'Acquire' }, { key: 'other', name: 'Other' }];
 export const autoGroup = type => PRESETS.find(p => p.types.includes(type))?.key || null;
 export const groupOf = inst => autoGroup(inst.type) || (GROUPS.some(g => g.key === inst.group) ? inst.group : 'other');
 export function groupServices(instances) {
@@ -36,7 +36,7 @@ export function presetLayout(preset, instances) {
     for (const id of lead) sizes[id] = id === 'combined#upcoming' ? 'L' : 'M';
   } else if (preset.key === 'downloads') {
     const one = types => items.filter(it => !it.combined && !it.link && types.includes(it.inst.type) && !extra.has(it.id)).map(it => it.id);
-    order = [...(has('combined#search') ? ['combined#search'] : []), ...one(['seerr']), ...instances.filter(i => ARR.includes(i.type)).map(i => `${i.id}#queue`).filter(has), ...one(['nzbget', 'sabnzbd']), ...one(['prowlarr'])];
+    order = [...(has('combined#search') ? ['combined#search'] : []), ...one(['seerr']), ...instances.filter(i => ARR.includes(i.type)).map(i => `${i.id}#queue`).filter(has), ...one(['nzbget', 'sabnzbd']), ...one(['prowlarr']), ...items.filter(it => it.link && groupOf(it.inst) === 'downloads').map(it => it.id)];
     if (order.includes('combined#search')) sizes['combined#search'] = 'L';
   } else order = items.filter(it => matches(it) && (it.combined || it.link || !extra.has(it.id))).map(it => it.id);
   return dashLayout({ order, hidden: [], sizes }, instances);
