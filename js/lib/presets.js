@@ -1,5 +1,5 @@
 // Ready-made dashboards that can be switched on in Settings. A preset is an ordinary dashboard with a `preset` key; Hide only flags it hidden so its layout is kept.
-import { widgetItems, extraIds, dashLayout } from './views.js';
+import { widgetItems, extraIds, dashLayout, UPDATES, UPDATES_ID, UPDATE_TYPES } from './views.js';
 import { hasWidget } from './services.js';
 export const MAX_DASHBOARDS_ALL = 12;
 export const PRESETS = [
@@ -9,6 +9,8 @@ export const PRESETS = [
     types: ['proxmox', 'synology-dsm', 'unifi', 'unraid', 'uptime-kuma', 'tailscale', 'nginx-proxy-manager', 'dockhand', 'home-assistant', 'pi-hole'] },
   // Acquire (key 'downloads' is kept so saved dashboards still match). Its services form the Acquire sidebar group; Sonarr and Radarr stay in Media, and Acquire shows their queues.
   { key: 'downloads', name: 'Acquire', icon: 'searchadd', blurb: 'Search and add, requests, Sonarr and Radarr queues, NZBGet and SABnzbd, and Prowlarr.', types: ['seerr', 'nzbget', 'sabnzbd', 'prowlarr'] },
+  // Maintenance: app updates, then Dockhand's container lists, then Synology and UniFi detail. Its services keep their own sidebar group.
+  { key: 'updates', name: 'Updates', icon: 'updates', blurb: 'What needs updating: Dockhand, Synology and UniFi in one list, each Dockhand\'s containers with Update buttons, then Synology updates and UniFi devices.', types: [] },
   { key: 'other', name: 'Other', icon: 'grid', blurb: 'Custom links and anything not covered by Media, Infrastructure or Acquire, as link tiles.', types: [] }];
 // Sidebar grouping. Known service types are placed by the preset type lists; only custom links (and any unrecognised type) carry their own `group`.
 export const GROUPS = [{ key: 'media', name: 'Media' }, { key: 'infra', name: 'Infrastructure' }, { key: 'downloads', name: 'Acquire' }, { key: 'other', name: 'Other' }];
@@ -22,9 +24,12 @@ export const PRESET_KEYS = PRESETS.map(p => p.key);
 export const presetOf = d => PRESETS.find(p => p.key === d?.preset) || null;
 export const presetId = key => 'preset-' + key;
 export const isPresetShown = (dashboards, key) => (dashboards || []).some(d => d.preset === key && !d.hidden);
+// Views the Updates dashboard uses for each service type (the combined Updates widget is on every one of them).
+const UPDATE_VIEW = { dockhand: 'containers', 'synology-dsm': 'updates', unifi: 'devices' };
 const ARR = ['sonarr', 'radarr'], DL = ['seerr', 'nzbget', 'sabnzbd', 'prowlarr']; // services whose widgets live on Acquire rather than Media
 // Which widgets a ready-made dashboard offers in Add widget: its own group, plus Search and add and the Sonarr/Radarr queues on Acquire.
 export function fitsPreset(it, key) {
+  if (key === 'updates') return UPDATE_VIEW[it.inst.type] === it.view || it.view === UPDATES;
   if (it.view === 'search') return key === 'downloads';
   if (key === 'downloads' && it.view === 'queue' && (it.insts || [it.inst]).every(i => ARR.includes(i.type))) return true;
   return (it.insts || [it.inst]).some(i => groupOf(i) === key);
@@ -44,11 +49,16 @@ export function presetLayout(preset, instances) {
     const one = types => items.filter(it => !it.combined && !it.link && types.includes(it.inst.type) && !extra.has(it.id)).map(it => it.id);
     order = [...(has('combined#search') ? ['combined#search'] : []), ...one(['seerr']), ...instances.filter(i => ARR.includes(i.type)).map(i => `${i.id}#queue`).filter(has), ...one(['nzbget', 'sabnzbd']), ...one(['prowlarr']), ...items.filter(it => it.link && groupOf(it.inst) === 'downloads').map(it => it.id)];
     if (order.includes('combined#search')) sizes['combined#search'] = 'XL';
-  } else order = items.filter(it => matches(it) && (it.combined || it.link || !extra.has(it.id))).map(it => it.id);
+  } else if (preset.key === 'updates') {
+    const pick = type => items.filter(it => !it.combined && it.inst.type === type && it.view === UPDATE_VIEW[type]).map(it => it.id);
+    order = [...(has(UPDATES_ID) ? [UPDATES_ID] : []), ...pick('dockhand'), ...pick('synology-dsm'), ...pick('unifi')];
+    for (const id of order) sizes[id] = id === UPDATES_ID || id.endsWith('#containers') ? 'XL' : 'M';
+  } else order = items.filter(it => it.view !== UPDATES && matches(it) && (it.combined || it.link || !extra.has(it.id))).map(it => it.id);
   return dashLayout({ order, hidden: [], sizes }, instances);
 }
-// Sonarr and Radarr need their focused widgets switched on for a preset to be able to show them.
+// A preset can only show a widget its services have switched on: Media and Acquire use Sonarr and Radarr's focused widgets, Updates uses the update lists.
 export function withPresetViews(key, instances) {
+  if (key === 'updates') return instances.map(i => UPDATE_TYPES.includes(i.type) && hasWidget(i) ? { ...i, views: [...new Set([...(i.views || []), UPDATES, UPDATE_VIEW[i.type]])] } : i);
   const need = key === 'media' ? ['combined', 'stats'] : key === 'downloads' ? ['queue'] : null;
   return need ? instances.map(i => (ARR.includes(i.type) && hasWidget(i)) ? { ...i, views: [...new Set([...(i.views || []), ...need])] } : i) : instances;
 }

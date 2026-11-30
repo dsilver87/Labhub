@@ -298,7 +298,7 @@ const L = {
       })).sort((a, c) => a.rank - c.rank).slice(0, 300);
       if (rows.length) extra.push({ title: 'Containers', rows, filter: 'containers' });
     }
-    return { badge: sum('upd') + sum('unhealthy') + (selfUpd ? 1 : 0), foot: selfUpd ? 'Dockhand update available' : '', stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
+    return { badge: sum('upd') + sum('unhealthy'), appUpdates: self ? (selfUpd ? [{ id: 'self', title: 'Dockhand', sub: 'New image available', right: 'update', pill: 'acc' }] : []) : undefined, stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
       listTitle: 'Environments', rows: per.map(p => ({ id: p.env.id, title: p.env.name || 'Environment ' + p.env.id, sub: `${p.running} of ${p.total} running`, right: p.upd ? p.upd + ' updates' : '', progress: pct(p.running, p.total) })),
       extra, controls: inst.controls ? [{ key: 'check-updates', label: 'Check for updates' }, ...(sum('upd') > 0 ? [{ key: 'update-all', label: `Update all (${sum('upd')})`, confirm: `Update ${sum('upd')} container${sum('upd') === 1 ? '' : 's'}? Each pulls its new image and is recreated.` }] : [])] : undefined };
   },
@@ -378,9 +378,10 @@ const L = {
       const want = inst.updates ?? ['dsm', 'packages'];
       const [du, pk] = await Promise.all([want.includes('dsm') ? dsmCached(inst.id + ':dsm', () => dsmUpdate(call)) : null, want.includes('packages') ? dsmCached(inst.id + ':pkg', () => dsmPackages(call)) : null]);
       const nOs = du?.available ? 1 : 0, nApp = (pk || []).length;
-      if (nOs) stats.push({ k: 'OS updates', v: nOs, tone: 'warn' });
-      if (nApp) stats.push({ k: 'App updates', v: nApp, tone: 'warn' });
-      return { badge: bad, stats, listTitle: rows.length ? 'Volumes' : '', rows, health, foot, updates: { os: du ? { available: !!du.available, version: du.version } : null, apps: pk } };
+      const checked = du != null || pk != null;
+      if (checked) stats.push({ k: 'Updates', v: nOs + nApp, tone: nOs + nApp ? 'warn' : undefined });
+      const appUpdates = !checked ? undefined : [...(du?.available ? [{ id: 'dsm', title: 'DSM', sub: du.version || 'Update available', right: 'update', pill: 'acc' }] : []), ...(pk || []).map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', pill: 'acc' }))];
+      return { badge: bad, stats, appUpdates, listTitle: rows.length ? 'Volumes' : '', rows, health, foot, updates: { os: du ? { available: !!du.available, version: du.version } : null, apps: pk } };
     } finally { req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'logout', session: 'Core', _sid: sid })).catch(() => {}); }
   },
   async unifi(inst) {
@@ -429,8 +430,8 @@ const L = {
       foot: !D.length ? '' : [multi ? site.name : '', bad.length ? `${bad.length} offline` : 'All devices online', upd ? `${upd} firmware update${upd > 1 ? 's' : ''}` : 'no firmware updates'].filter(Boolean).join(' · ') };
     const health = [...bad.map(d => ({ source: 'devices', type: 'warning', message: `${nm(d)} is ${pretty(d.state)}` })), ...internet.health];
     return { badge: bad.length + (hasNet && !ok ? 1 : 0), listTitle: 'Devices', rows, health,
-      stats: [{ k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }, { k: 'Clients', v: total }, { k: 'Internet', v: hasNet ? internet.stats[0].v : '–', tone: hasNet ? internet.stats[0].tone : undefined }, ...(upd ? [{ k: 'Updates', v: upd, tone: 'warn' }] : [])],
-      extra: [{ title: 'Clients', rows: clientRows }], clientStats: [{ k: 'Clients', v: total }, { k: 'Wired', v: wired }, { k: 'Wireless', v: wifi }], internet, network, foot: upd ? `${upd} firmware update${upd > 1 ? 's' : ''} available` : '' };
+      stats: [{ k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }, { k: 'Clients', v: total }, { k: 'Internet', v: hasNet ? internet.stats[0].v : '–', tone: hasNet ? internet.stats[0].tone : undefined }, { k: 'Updates', v: upd, tone: upd ? 'warn' : undefined }],
+      appUpdates: D.filter(d => d.firmwareUpdatable).map(d => ({ id: d.id || d.macAddress, title: nm(d), sub: [d.model, 'firmware'].filter(Boolean).join(' · '), right: 'update', pill: 'acc' })), extra: [{ title: 'Clients', rows: clientRows }], clientStats: [{ k: 'Clients', v: total }, { k: 'Wired', v: wired }, { k: 'Wireless', v: wifi }], internet, network, foot: upd ? `${upd} firmware update${upd > 1 ? 's' : ''} available` : '' };
   },
   async 'pi-hole'(inst) {
     const b = base(inst), v5 = !!(inst.key && !inst.pass);

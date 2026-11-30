@@ -40,13 +40,13 @@ describe('loaders', () => {
     const mk = self => vi.fn(async url => url.includes('/environments') ? json([{ id: 1, name: 'Production' }]) : url.includes('/containers?') ? json([{ id: 'c1', name: 'app', state: 'running' }]) : url.includes('self-update') ? (self ? json(self) : json({}, 404)) : json({ pendingUpdates: [] }));
     vi.stubGlobal('fetch', mk({ updateAvailable: true, containerName: 'dockhand' }));
     let d = await loadInstance(newInstance('dockhand', { url: 'http://d:3000', key: 'K' }));
-    expect(d.foot).toBe('Dockhand update available'); expect(d.badge).toBe(1);
+    expect(d.appUpdates).toEqual([expect.objectContaining({ title: 'Dockhand', right: 'update' })]); expect(d.badge).toBe(0);
     vi.stubGlobal('fetch', mk({ updateAvailable: false }));
     d = await loadInstance(newInstance('dockhand', { url: 'http://d:3000', key: 'K' }));
-    expect(d.foot).toBe(''); expect(d.badge).toBe(0);
+    expect(d.appUpdates).toEqual([]);
     vi.stubGlobal('fetch', mk(null));
     d = await loadInstance(newInstance('dockhand', { url: 'http://d:3000', key: 'K' }));
-    expect(d.foot).toBe(''); expect(d.badge).toBe(0);
+    expect(d.appUpdates).toBeUndefined();
   });
   it('grimmory logs in, then reads version, libraries and recent books', async () => {
     const f = vi.fn(async (u, o) => json(u.endsWith('/auth/login') ? { accessToken: 'tok', refreshToken: 'r', expires: 1 } : u.endsWith('/version') ? { current: 'v2.3.0', latest: 'v2.4.0' } : u.endsWith('/libraries') ? [{ id: 1 }, { id: 2 }] : u.includes('/app/series') ? { content: [{ seriesName: 'Dune', bookCount: 4, seriesTotal: 6, booksRead: 2, authors: ['Frank Herbert'] }, { seriesName: 'Done', bookCount: 2, seriesTotal: 2, booksRead: 2 }], totalElements: 48 } : [{ id: 7, title: 'Dune', authors: ['Frank Herbert'], seriesName: 'Dune', seriesNumber: 1 }])); vi.stubGlobal('fetch', f);
@@ -70,7 +70,7 @@ describe('synology', () => {
     const f = mkFetch(); vi.stubGlobal('fetch', f);
     const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'mon', pass: 'p w' }));
     expect(f.mock.calls[0][0]).not.toContain('p%20w'); expect(f.mock.calls[0][1].body).toContain('passwd=p+w');
-    expect(d.stats.map(s => s.v)).toEqual(['9%', '38%', '44 °C', '42d 0h']); expect(d.rows[0].progress).toBe(65); expect(d.rows[0].sub).toBe('350 B free of 1000 B'); expect(d.foot).toBe('DS923+ · DSM 7.2 · 350 B free');
+    expect(d.stats.map(s => s.v)).toEqual(['9%', '38%', '44 °C', '42d 0h', 0]); expect(d.rows[0].progress).toBe(65); expect(d.rows[0].sub).toBe('350 B free of 1000 B'); expect(d.foot).toBe('DS923+ · DSM 7.2 · 350 B free');
     await new Promise(r => setTimeout(r, 0)); expect(f.mock.calls.at(-1)[1].body).toContain('method=logout');
   });
   it('explains DSM login errors', async () => {
@@ -103,19 +103,20 @@ describe('synology updates', () => {
     if (api === 'SYNO.Core.Package.Server') return ok({ packages: [{ id: 'Docker', version: '24.0.2-1543' }, { id: 'Plex', version: '1.0-5' }, { id: 'Other', version: '9' }] });
     return ok({ volumes: [], disks: [] }); });
   it('compares versions numerically', () => { expect(cmpVer('24.0.2-1543', '24.0.2-1535')).toBe(1); expect(cmpVer('1.0-5', '1.0-5')).toBe(0); expect(cmpVer('1.9', '1.10')).toBe(-1); });
-  it('shows separate OS and app counts, and a combined Updates view', async () => {
+  it('shows one Updates count, the app updates list, and a combined Updates view', async () => {
     vi.stubGlobal('fetch', mk());
     const i = newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p' }), d = await loadInstance(i);
-    expect(d.stats.slice(-2)).toEqual([{ k: 'OS updates', v: 1, tone: 'warn' }, { k: 'App updates', v: 1, tone: 'warn' }]); expect(d.extra).toBeUndefined();
+    expect(d.stats.at(-1)).toEqual({ k: 'Updates', v: 2, tone: 'warn' }); expect(d.extra).toBeUndefined();
+    expect(d.appUpdates.map(x => x.title)).toEqual(['DSM', 'Container Manager']); expect(d.appUpdates[1].sub).toBe('24.0.2-1535 → 24.0.2-1543');
     const u = viewData(i, 'updates', d).extra; expect(u.map(x => x.title)).toEqual(['OS', 'Apps']);
     expect(u[0].rows[0].title).toBe('DSM update available'); expect(u[1].rows[0]).toMatchObject({ title: 'Container Manager', sub: '24.0.2-1535 → 24.0.2-1543' });
   });
   it('honours the option and stays quiet when the account cannot read updates', async () => {
     const f = mk(); vi.stubGlobal('fetch', f);
     const oi = newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p', updates: ['packages'] }), only = await loadInstance(oi);
-    expect(viewData(oi, 'updates', only).extra.map(x => x.title)).toEqual(['Apps']); expect(only.stats.at(-1).k).toBe('App updates'); expect(f.mock.calls.some(c => String(c[1].body).includes('SYNO.Core.Upgrade'))).toBe(false);
+    expect(viewData(oi, 'updates', only).extra.map(x => x.title)).toEqual(['Apps']); expect(only.stats.at(-1)).toMatchObject({ k: 'Updates', v: 1 }); expect(f.mock.calls.some(c => String(c[1].body).includes('SYNO.Core.Upgrade'))).toBe(false);
     const none = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p', updates: [] }));
-    expect(none.updates).toEqual({ os: null, apps: null }); expect(none.stats).toHaveLength(4);
+    expect(none.updates).toEqual({ os: null, apps: null }); expect(none.stats).toHaveLength(4); expect(none.appUpdates).toBeUndefined();
     vi.stubGlobal('fetch', vi.fn(async (u, o) => { const q = new URLSearchParams(o.body), api = q.get('api'); return api === 'SYNO.API.Auth' ? json({ success: true, data: { sid: 'S' } }) : api === 'SYNO.Core.System' ? json({ success: true, data: { model: 'X' } }) : json({ success: false, error: { code: 105 } }); }));
     const q = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p' })); expect(q.extra).toBeUndefined();
   });

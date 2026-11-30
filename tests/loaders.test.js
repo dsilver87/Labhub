@@ -91,6 +91,7 @@ describe('unifi', () => {
     expect(d.rows[0].title).toBe('AP'); expect(d.clientStats.map(x => x.v)).toEqual([3, 1, 1]);
     expect(d.internet.stats.map(x => x.v)).toEqual(['Online', '912', '41', '9 ms']); expect(d.internet.foot).toContain('2 h ago'); expect(d.internet.speed).toBe(true);
     expect(d.health.map(h => h.source)).toEqual(['devices']);
+    expect(d.appUpdates).toEqual([expect.objectContaining({ title: 'GW', sub: 'UCG · firmware', right: 'update' })]); expect(d.stats.find(x => x.k === 'Updates')).toEqual({ k: 'Updates', v: 1, tone: 'warn' });
   });
   it('shows dashes, not zeros, when the gateway has no speed test result, and uses live traffic and latency', async () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] },
@@ -115,7 +116,7 @@ describe('unifi', () => {
   });
   it('the Network widget replaces the UniFi Stats slot', async () => {
     const { VIEWS, viewData } = await import('../js/lib/views.js'), inst = { type: 'unifi' };
-    expect(VIEWS.unifi.map(v => v.key)).toEqual(['devices', 'clients', 'internet', 'stats']); expect(VIEWS.unifi.at(-1).label).toBe('Network');
+    expect(VIEWS.unifi.map(v => v.key)).toEqual(['devices', 'clients', 'internet', 'stats', 'appupdates']); expect(VIEWS.unifi.find(v => v.key === 'stats').label).toBe('Network');
     expect(viewData(inst, 'stats', { network: { stats: [{ k: 'Clients', v: 1 }], foot: 'Home' }, stats: [] }).stats[0].k).toBe('Clients');
   });
   it('builds the Network widget tiles', async () => {

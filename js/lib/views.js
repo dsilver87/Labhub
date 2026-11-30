@@ -15,6 +15,9 @@ export const synoUpdates = u => {
 const updatesView = { key: 'updates', label: 'Updates', size: 'M', pick: d => { const extra = synoUpdates(d.updates); return { extra, foot: extra.length ? '' : 'Updates are turned off for this service, or the account cannot read them.' }; } };
 const COMBINED = 'combined', COMBINED_ID = 'combined#upcoming', COMBINED_TITLE = 'Upcoming · Sonarr + Radarr';
 export const SEARCH = 'search', SEARCH_ID = 'combined#search', SEARCH_TITLE = 'Search and add';
+export const UPDATES = 'appupdates', UPDATES_ID = 'combined#appupdates', UPDATES_TITLE = 'Updates';
+export const UPDATE_TYPES = ['dockhand', 'synology-dsm', 'unifi'];
+const updatesAll = { key: UPDATES, label: 'Updates (Dockhand, Synology, UniFi)', size: 'M', pick: d => ({ rows: d.appUpdates || [] }) };
 const searchView = { key: SEARCH, label: SEARCH_TITLE, size: 'M', pick: () => ({}) };
 const arr = [main('upcoming', 'Upcoming'), extra0('queue', 'Queue'), stats, { key: COMBINED, label: 'Upcoming (Sonarr + Radarr)', size: 'XL', pick: d => ({ rows: d.rows }) }, searchView];
 const dl = [main('queue', 'Queue', true), stats];
@@ -22,8 +25,8 @@ export const VIEWS = {
   sonarr: arr, radarr: arr, nzbget: dl, sabnzbd: dl,
   seerr: [main('requests', 'Requests'), stats, searchView],
   plex: [main('streams', 'Streams'), stats], jellyfin: [main('streams', 'Streams'), extra0('latest', 'Recently added'), stats], tautulli: [main('streams', 'Streams'), stats],
-  dockhand: [main('environments', 'Environments'), { key: 'containers', label: 'Containers', pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: 'Containers', controls: d.controls, filter: 'containers' }) }, stats],
-  proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats, updatesView],
+  dockhand: [main('environments', 'Environments'), { key: 'containers', label: 'Containers', pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: 'Containers', controls: d.controls, filter: 'containers' }) }, stats, updatesAll],
+  proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats, updatesView, updatesAll],
   audiobookshelf: [main('list', 'Continue listening'), stats], kavita: [main('list', 'Recently added'), stats], grimmory: [main('list', 'Recently added'), { key: 'series', label: 'Series', pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: 'Series', filter: 'series' }) }, stats],
   prowlarr: [main('health', 'Health'), stats, searchView], 'home-assistant': [main('entities', 'Entities'), stats],
   unraid: [main('disks', 'Disks'), stats], 'uptime-kuma': [main('monitors', 'Monitors'), stats], tailscale: [main('devices', 'Devices'), stats], immich: [main('libraries', 'Libraries'), stats],
@@ -31,7 +34,7 @@ export const VIEWS = {
   unifi: [main('devices', 'Devices'), { key: 'clients', label: 'Clients', pick: d => ({ stats: d.clientStats, rows: d.extra?.[0]?.rows || [], listTitle: 'Clients' }) },
     { key: 'internet', label: 'Internet', size: 'S', pick: d => ({ stats: d.internet?.stats, foot: d.internet?.foot, health: d.internet?.health }) },
     // Network takes over the Stats slot, so an existing UniFi Stats widget becomes it in place.
-    { key: 'stats', label: 'Network', size: 'S', pick: d => ({ stats: d.network?.stats || d.stats, foot: d.network?.foot ?? d.foot, health: d.health }) }],
+    { key: 'stats', label: 'Network', size: 'S', pick: d => ({ stats: d.network?.stats || d.stats, foot: d.network?.foot ?? d.foot, health: d.health }) }, updatesAll],
   'pi-hole': [{ ...stats, pick: d => ({ stats: d.stats, foot: d.foot, controls: d.controls }) }]
 };
 export const viewsFor = type => VIEWS[type] || [];
@@ -41,7 +44,7 @@ export const itemId = (inst, view) => (view ? `${inst.id}#${view}` : inst.id);
 export const parseItem = id => { const [inst, view] = String(id).split('#'); return { inst, view: view || null }; };
 // All dashboard items for the given instances, in a stable order.
 export function widgetItems(instances) {
-  const out = [], groups = { [COMBINED]: { id: COMBINED_ID, sources: [], at: -1 }, [SEARCH]: { id: SEARCH_ID, sources: [], at: -1 } };
+  const out = [], groups = { [COMBINED]: { id: COMBINED_ID, sources: [], at: -1 }, [SEARCH]: { id: SEARCH_ID, sources: [], at: -1 }, [UPDATES]: { id: UPDATES_ID, sources: [], at: -1 } };
   for (const inst of instances) {
     if (!hasWidget(inst)) { out.push({ id: inst.id, inst, view: 'link', link: true }); continue; } // link-only services get a small link tile
     if (inst.widget) out.push({ id: itemId(inst), inst, view: null });
@@ -64,7 +67,7 @@ export function viewData(inst, view, d) {
   const v = findView(inst.type, view);
   return v ? { badge: d.badge, ...v.pick(d) } : d;
 }
-export function itemTitle(inst, view, name) { if (view === COMBINED) return COMBINED_TITLE; if (view === SEARCH) return SEARCH_TITLE; const v = view && findView(inst.type, view); return v ? `${name} · ${v.label}` : name; }
+export function itemTitle(inst, view, name) { if (view === COMBINED) return COMBINED_TITLE; if (view === SEARCH) return SEARCH_TITLE; if (view === UPDATES) return UPDATES_TITLE; const v = view && findView(inst.type, view); return v ? `${name} · ${v.label}` : name; }
 // Each service's first widget (Overview, or its first focused one) lands on All automatically; the rest wait in the tray.
 export const extraIds = instances => { const seen = new Set(), out = []; for (const it of widgetItems(instances)) { if (it.combined || it.link || seen.has(it.inst.id)) out.push(it.id); else seen.add(it.inst.id); } return out; };
 export const allLayout = (layout, instances) => normalise(layout, layoutIds(instances), defaultSizes(instances), extraIds(instances));

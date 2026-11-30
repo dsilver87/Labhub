@@ -4,7 +4,7 @@ import { hasWidget, label, openUrl } from '../lib/services.js';
 import * as L from '../lib/layout.js';
 import { loadInstance, ping, hasAccess } from '../lib/api.js';
 import { getCache, setCache, saveState, uid, MAX_DASHBOARDS, reconcile } from '../lib/store.js';
-import { widgetEl, combinedEl, linkEl, searchEl } from './widgets.js';
+import { widgetEl, combinedEl, linkEl, searchEl, updatesEl } from './widgets.js';
 import { createSearch, searchEnv } from './search.js';
 import { presetOf, resetPreset, fitsPreset } from '../lib/presets.js';
 import { heightCfg, rowSpan } from '../lib/heights.js';
@@ -111,7 +111,7 @@ export function createDashboard(app) {
     const c = ctx(); c.layout = lay;
     const grid = h('div', { class: 'grid' + (editing ? ' editing-grid' : '') });
     for (const id of L.visible(lay)) { const it = items().find(i => i.id === id); if (!it) continue;
-      const el = it.view === 'search' ? searchEl(it.insts, c, it.id) : it.combined ? combinedEl(it.insts, c, it.id) : it.link ? linkEl(it.inst, c, it.id) : widgetEl(it.inst, c, it.view, it.id);
+      const el = it.view === 'search' ? searchEl(it.insts, c, it.id) : it.view === 'appupdates' ? updatesEl(it.insts, c, it.id) : it.combined ? combinedEl(it.insts, c, it.id) : it.link ? linkEl(it.inst, c, it.id) : widgetEl(it.inst, c, it.view, it.id);
       if (editing) addHandles(el, grid, { height: px => { draft = L.setHeight(draft, it.id, px); render(); }, size: s => { draft = L.setSize(draft, it.id, s); render(); } });
       grid.append(el); }
     if (editing) wireDnD(grid);

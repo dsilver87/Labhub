@@ -455,3 +455,27 @@ describe('search paging, Seerr options and pinned defaults', () => {
       .toEqual([{ n: 1, name: 'Season 1', eps: 8, have: 'Available' }, { n: 2, name: 'Season 2', eps: 6, have: '' }]);
   });
 });
+
+import { collectAppUpdates } from '../js/ui/widgets.js';
+import { withPresetViews as wpv } from '../js/lib/presets.js';
+describe('Updates dashboard and widget', () => {
+  const d1 = ni('dockhand', { id: 'd1', name: 'Dockhand - Synology', url: 'http://d1' }), d2 = ni('dockhand', { id: 'd2', name: 'Dockhand - Proxmox', url: 'http://d2' }), sy = ni('synology-dsm', { id: 'sy', url: 'http://s' }), un = ni('unifi', { id: 'un', url: 'http://u' }), pr = ni('plex', { id: 'p', url: 'http://p' });
+  const upd = PS.find(p => p.key === 'updates'), all = wpv('updates', [d1, d2, sy, un, pr]);
+  it('switches on the update views for the three services only', () => {
+    expect(all.find(i => i.id === 'd1').views).toEqual(['appupdates', 'containers']); expect(all.find(i => i.id === 'sy').views).toEqual(['appupdates', 'updates']); expect(all.find(i => i.id === 'un').views).toEqual(['appupdates', 'devices']);
+    expect(all.find(i => i.id === 'p').views).toEqual([]);
+  });
+  it('lays out the summary, each Dockhand, then Synology and UniFi', () => {
+    const l = pl(upd, all); expect(l.order).toEqual(['combined#appupdates', 'd1#containers', 'd2#containers', 'sy#updates', 'un#devices']);
+    expect(l.sizes['combined#appupdates']).toBe('XL'); expect(l.sizes['d1#containers']).toBe('XL'); expect(l.sizes['sy#updates']).toBe('M');
+    expect(pl(PS.find(p => p.key === 'infra'), all).order).not.toContain('combined#appupdates');
+  });
+  it('groups by service name, keeps errors visible and counts only real updates', () => {
+    const row = t => ({ id: t, title: t, right: 'update' });
+    const cache = { d1: { data: { appUpdates: [row('Dockhand')] } }, d2: { error: "Can't connect", kind: 'network' }, sy: { data: { appUpdates: [] } }, un: { data: {} }, p: {} };
+    const r = collectAppUpdates([d1, d2, sy, un], cache);
+    expect(r.pending).toBe(1); expect(r.groups.map(g => g.inst.id)).toEqual(['d1', 'd2']); expect(r.groups[1].rows).toEqual([]); expect(r.groups[1].error).toBe("Can't connect");
+    expect(r.current.map(i => i.id)).toEqual(['sy']); expect(r.unchecked.map(i => i.id)).toEqual(['un']);
+    expect(collectAppUpdates([d1], {}).loading).toBe(true); expect(collectAppUpdates([sy], { sy: { data: { appUpdates: [] } } })).toMatchObject({ pending: 0, groups: [], current: [expect.anything()] });
+  });
+});

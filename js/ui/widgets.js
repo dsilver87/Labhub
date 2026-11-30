@@ -4,7 +4,7 @@ import { label, openUrl, SERVICES } from '../lib/services.js';
 import { ago } from '../lib/format.js';
 import { SIZES } from '../lib/layout.js';
 import { errLabel, sentence } from '../lib/status.js';
-import { viewData, itemTitle } from '../lib/views.js';
+import { viewData, itemTitle, UPDATES_TITLE } from '../lib/views.js';
 
 function poster(inst, row, st) {
   const el = h('div', { class: 'poster', 'aria-hidden': 'true' }, (row.title || '?')[0]);
@@ -166,6 +166,39 @@ export function combinedEl(sources, ctx, wid) {
   else if (!errors.length) body.push(h('div', { class: 'foot-note' }, merged.rows.length ? 'Nothing matches these filters.' : 'Nothing upcoming.'));
   const w = h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': 'Upcoming · Sonarr + Radarr' }, headEl(ctx, wid, size, ic, 'Upcoming · ' + names.map(n => n === 'sonarr' ? 'Sonarr' : 'Radarr').join(' + '), null, ctx.editing ? null : toggle, sources), body);
   return w;
+}
+
+
+// Updates for the apps themselves (Dockhand, Synology DSM and its packages, UniFi firmware), grouped by service name. Pure, so it can be tested.
+// `groups` have something to show: pending rows, or an error row when a service could not be read. `current` are checked and up to date; `unchecked` were read but report nothing.
+export function collectAppUpdates(sources, cache) {
+  const groups = [], current = [], unchecked = []; let pending = 0, loading = false;
+  for (const inst of sources) {
+    const st = cache[inst.id] || {}, list = st.data?.appUpdates;
+    if (!st.data && !st.error) { loading = true; continue; }
+    if (list?.length) { pending += list.length; groups.push({ inst, rows: list, error: st.error || '', kind: st.kind }); }
+    else if (st.error) groups.push({ inst, rows: [], error: st.error, kind: st.kind });
+    else if (list) current.push(inst);
+    else unchecked.push(inst);
+  }
+  return { groups, current, unchecked, pending, loading };
+}
+export function updatesEl(sources, ctx, wid) {
+  const size = ctx.layout.sizes[wid] || 'M', r = collectAppUpdates(sources, ctx.cache), ic = h('span', { class: 'icpair' }, svg('updates', 18));
+  const names = list => list.map(label).join(', ');
+  const body = [];
+  for (const g of r.groups) {
+    body.push(h('div', { class: 'lt', style: { margin: '10px 0 4px' } }, label(g.inst)));
+    const rows = g.rows.map(x => rowEl(g.inst, x, ctx));
+    if (g.error) rows.push(rowEl(g.inst, { id: 'err', title: sentence(g.error), sub: g.rows.length ? 'showing the last result' : "couldn't check", right: errLabel(g.kind), pill: 'bad' }, ctx));
+    body.push(h('div', { class: 'list' }, rows));
+  }
+  if (r.loading && !r.groups.length) body.push(h('div', { class: 'state load' }, 'Loading…'));
+  else if (!r.groups.length) body.push(h('div', { class: 'foot-note' }, r.current.length ? 'Everything is up to date.' : 'Nothing to check yet.'));
+  const notes = [r.current.length && r.groups.length ? `Up to date and not shown: ${names(r.current)}` : '', r.unchecked.length ? `Not checked (turned off or unreadable): ${names(r.unchecked)}` : ''].filter(Boolean);
+  if (notes.length) body.push(h('div', { class: 'foot-note', style: { marginTop: '10px' } }, notes.join('\n')));
+  const pill = r.pending ? h('span', { class: 'chip pill pill-warn' }, `${r.pending} pending`) : r.groups.length || !r.current.length ? null : h('span', { class: 'chip pill pill-ok' }, 'All current');
+  return h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': UPDATES_TITLE }, headEl(ctx, wid, size, ic, UPDATES_TITLE, null, pill, sources), body);
 }
 
 // Search and add titles. The panel itself lives in the dashboard (ctx.search) so it survives redraws.
