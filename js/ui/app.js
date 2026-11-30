@@ -58,7 +58,8 @@ function drawSide() {
 function svcBlocks(list) {
   const rowOf = i => h('a', { class: 'row', href: openUrl(i) || '#', target: app.state.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener', title: label(i) }, icon(i, app.state.settings.iconStyle, 20), h('span', { class: 'nm' }, label(i)),
       (app.cacheBadge?.[i.id] > 0) ? h('span', { class: 'pill' }, app.cacheBadge[i.id]) : null, h('span', { class: 'dot ' + (app.status[i.id] || ''), title: app.status[i.id] === 'ok' ? 'Reachable' : app.status[i.id] === 'bad' ? 'Unreachable' : 'Unknown' }));
-  if (!app.state.settings.groupServices || app.state.settings.sidebarCollapsed) return list.map(rowOf);
+  if (!app.state.settings.groupServices) return list.map(rowOf);
+  if (app.state.settings.sidebarCollapsed) return groupServices(list).flatMap((g, n) => [...(n ? [h('div', { class: 'sepline' })] : []), ...g.items.map(rowOf)]);
   return groupServices(list).flatMap(g => {
     const key = 'g-' + g.key, folded = isFolded(key);
     return [h('button', { type: 'button', class: 'subhead' + (folded ? ' folded' : ''), 'aria-expanded': !folded, title: `${folded ? 'Unfold' : 'Fold'} ${g.name} (${g.items.length})`, onclick: async () => { const f = { ...(app.state.settings.sideFold || {}) }; f[key] = !folded; app.state.settings.sideFold = f; await saveState(app.state); drawSide(); } }, h('span', { class: 'gn' }, g.name), h('span', { class: 'scount' }, g.items.length)),
@@ -81,7 +82,7 @@ function build() {
   const finder = h('button', { class: 'jumpbtn', type: 'button', title: `Find (${isMac ? '⌘K' : 'Ctrl+K'})`, onclick: () => jump.open() }, svg('search', 15), h('span', { class: 'lbl' }, 'Find'), h('kbd', { class: 'lbl' }, isMac ? '⌘ K' : 'Ctrl K'));
   sideList = h('nav', { class: 'rows', 'aria-label': 'Services' });
   const side = h('aside', { class: 'side' }, h('div', { class: 'brand' }, h('img', { src: appIconSrc(48), 'data-appicon': 48, alt: '' }), h('b', {}, 'Labhub')), finder, sideList,
-    h('div', { class: 'foot' }, cogMenu(), h('span', { class: 'ver lbl' }, 'v' + VERSION), h('button', { class: 'srow tog', 'aria-label': (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar', title: (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar', onclick: async e => { s.sidebarCollapsed = !s.sidebarCollapsed; shell.classList.toggle('collapsed', s.sidebarCollapsed); const t = (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar'; e.currentTarget.title = t; e.currentTarget.setAttribute('aria-label', t); await saveState(app.state); } }, svg('panel', 18))));
+    h('div', { class: 'foot' }, cogMenu(), h('span', { class: 'ver lbl' }, 'v' + VERSION), h('button', { class: 'srow tog', 'aria-label': (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar', title: (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar', onclick: async e => { s.sidebarCollapsed = !s.sidebarCollapsed; shell.classList.toggle('collapsed', s.sidebarCollapsed); drawSide(); const t = (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar'; e.currentTarget.title = t; e.currentTarget.setAttribute('aria-label', t); await saveState(app.state); } }, svg('panel', 18))));
   titleEl = h('h1', {}, 'Dashboard'); toolbarSlot = h('div', {}); content = h('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } });
   shell.append(side, jump.el, h('main', { class: 'main' }, h('header', { class: 'hdr' }, titleEl), toolbarSlot, content));
   root.replaceChildren(shell); cur = null; drawSide(); route();
