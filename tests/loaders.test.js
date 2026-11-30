@@ -215,6 +215,10 @@ describe('controls', () => {
       expect(calls(f).filter(c => c.startsWith('POST'))).toEqual(['POST http://h:1/api/containers/c1/update?env=1', 'POST http://h:1/api/containers/c2/update?env=1']);
     } finally { vi.useRealTimers(); }
   });
+  it('dockhand reads the real pending-updates shape and ignores entries without an image update', async () => {
+    const { d } = await run('dockhand', { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => (u.includes('pending') ? { environmentId: 1, pendingUpdates: [{ containerId: 'c1', containerName: 'web', hasImageUpdate: true }, { containerId: 'c2', containerName: 'db', hasImageUpdate: false }] } : [{ id: 'c1', name: 'web', state: 'running' }, { id: 'c2', name: 'db', state: 'running' }]) }, { controls: true });
+    expect(d.stats[1].v).toBe(1); expect(d.badge).toBe(1); expect(d.extra[0].rows.filter(r => r.badge).map(r => r.title)).toEqual(['web']); expect(d.controls.map(c => c.label)).toContain('Update all (1)');
+  });
   it('tautulli terminate and prowlarr testall report', async () => {
     let f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f); await act(on('tautulli'), 'sid1', 'terminate'); expect(f.mock.calls[0][0]).toContain('cmd=terminate_session&session_id=sid1');
     f = vi.fn(async () => json([{ isValid: true }, { isValid: false }])); vi.stubGlobal('fetch', f); expect(await act(on('prowlarr'), null, 'testall')).toMatch(/1 indexer failed/);

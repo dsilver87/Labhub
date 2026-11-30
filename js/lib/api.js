@@ -276,7 +276,7 @@ const L = {
       if (c.status === 'rejected') throw c.reason;
       const cs = list(c.value), st = x => String(x.state ?? x.State ?? '').toLowerCase();
       const unhealthy = cs.filter(x => /unhealthy/i.test(String(x.health ?? x.healthStatus ?? x.Health ?? x.status ?? ''))).length;
-      const items = u.status !== 'fulfilled' ? [] : Array.isArray(u.value) ? u.value : Array.isArray(u.value?.updates) ? u.value.updates : [];
+      const items = u.status !== 'fulfilled' ? [] : dockhandUpdates(u.value);
       const upd = u.status === 'fulfilled' && !items.length ? Number(u.value?.count) || 0 : items.length;
       const pend = new Set(items.flatMap(i => (typeof i === 'string' ? [i] : [i.id, i.containerId, i.containerName, i.name]).filter(Boolean)));
       return { env: e, cs, st, total: cs.length, running: cs.filter(x => st(x) === 'running').length, unhealthy, upd, pend };
@@ -446,11 +446,16 @@ export async function ping(inst) {
 }
 const json = o => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
 // Returns a short message for the UI. Every action needs inst.controls to be on.
+// Dockhand's pending-updates reply: { pendingUpdates: [{ containerId, containerName, hasImageUpdate, ... }] }. Older shapes (a bare array, or `updates`) still work.
+export function dockhandUpdates(v) {
+  const a = Array.isArray(v) ? v : Array.isArray(v?.pendingUpdates) ? v.pendingUpdates : Array.isArray(v?.updates) ? v.updates : [];
+  return a.filter(i => i && !(typeof i === 'object' && i.hasImageUpdate === false));
+}
 // Containers Dockhand says have a newer image, matched to their names. Pending entries may be ids, names or objects.
 async function dockhandPending(b, H, env) {
   const get = p => req(b + p, { headers: H }), list = v => (Array.isArray(v) ? v : Array.isArray(v?.containers) ? v.containers : Array.isArray(v?.data) ? v.data : []);
   const [c, u] = await Promise.all([get(`/api/containers?env=${env}`), get(`/api/containers/pending-updates?env=${env}`).catch(() => [])]);
-  const items = Array.isArray(u) ? u : Array.isArray(u?.updates) ? u.updates : [], keys = new Set(items.flatMap(i => (typeof i === 'string' ? [i] : [i.id, i.containerId, i.containerName, i.name]).filter(Boolean)));
+  const items = dockhandUpdates(u), keys = new Set(items.flatMap(i => (typeof i === 'string' ? [i] : [i.id, i.containerId, i.containerName, i.name]).filter(Boolean)));
   return list(c).map(x => { const id = x.id ?? x.Id, name = x.name || (x.Names?.[0] || '').replace(/^\//, '') || id; return { id, name, hit: keys.has(id) || keys.has(name) }; }).filter(x => x.hit).map(({ id, name }) => ({ id, name }));
 }
 export async function act(inst, id, key) {
