@@ -1,5 +1,6 @@
-export const VERSION = '0.63.1';
+export const VERSION = '0.63.2';
 export const CHANGELOG = [
+  { version: '0.63.2', date: '2026-11-30', title: 'Updates widget spacing', items: ['In the Updates widget the line under each service name is gone: a thin line now separates one service from the next, and the name sits close to its own rows.'] },
   { version: '0.63.1', date: '2026-11-30', title: 'Updates widget headings', items: ['In the Updates widget each service name is now larger and bolder than its rows, with a line under it, and the checked time sits at the right edge, apart from the name.'] },
   { version: '0.63.0', date: '2026-11-30', title: 'Updates widget: up to date and checked', items: ['Every service in the Updates widget now has its own section. A service with nothing pending shows a green Up to date row (listed after the ones with updates) instead of a note at the bottom.', 'Each section says when it was last checked, such as checked 12 min ago. Synology\'s update check is cached for an hour, so its time can be older than the widget\'s.'] },
   { version: '0.62.1', date: '2026-11-30', title: 'Add a service page', items: ['The Add a service page now groups services like the sidebar (Media, Infrastructure, Acquire, Other), each sorted A to Z, with every tile the same size and long names cut short instead of wrapping. Custom link has a link symbol instead of the CL letters. A custom link with a name keeps its initials.'] },
