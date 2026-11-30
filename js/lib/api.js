@@ -285,6 +285,8 @@ const L = {
       return { env: e, cs, st, total: cs.length, running: cs.filter(x => st(x) === 'running').length, unhealthy, upd, pend };
     }));
     const sum = k => per.reduce((n, p) => n + p[k], 0);
+    // Dockhand's own update: GET /api/self-update/check -> { updateAvailable, currentImage, newImage, ... }. Older versions lack it, so a failure is ignored.
+    const self = await get('/api/self-update/check').catch(() => null), selfUpd = self?.updateAvailable === true;
     const extra = [];
     {
       const rows = per.flatMap(p => p.cs.map(x => {
@@ -296,7 +298,7 @@ const L = {
       })).sort((a, c) => a.rank - c.rank).slice(0, 300);
       if (rows.length) extra.push({ title: 'Containers', rows, filter: 'containers' });
     }
-    return { badge: sum('upd') + sum('unhealthy'), stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
+    return { badge: sum('upd') + sum('unhealthy') + (selfUpd ? 1 : 0), foot: selfUpd ? 'Dockhand update available' : '', stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
       listTitle: 'Environments', rows: per.map(p => ({ id: p.env.id, title: p.env.name || 'Environment ' + p.env.id, sub: `${p.running} of ${p.total} running`, right: p.upd ? p.upd + ' updates' : '', progress: pct(p.running, p.total) })),
       extra, controls: inst.controls ? [{ key: 'check-updates', label: 'Check for updates' }, ...(sum('upd') > 0 ? [{ key: 'update-all', label: `Update all (${sum('upd')})`, confirm: `Update ${sum('upd')} container${sum('upd') === 1 ? '' : 's'}? Each pulls its new image and is recreated.` }] : [])] : undefined };
   },

@@ -36,6 +36,18 @@ describe('loaders', () => {
     expect(await loadInstance(newInstance('custom', { url: 'http://g' }))).toBeNull();
     expect((await loadInstance(newInstance('plex'), { demo: true })).stats.length).toBe(3);
   });
+  it('dockhand reports its own update from self-update/check, and survives it failing', async () => {
+    const mk = self => vi.fn(async url => url.includes('/environments') ? json([{ id: 1, name: 'Production' }]) : url.includes('/containers?') ? json([{ id: 'c1', name: 'app', state: 'running' }]) : url.includes('self-update') ? (self ? json(self) : json({}, 404)) : json({ pendingUpdates: [] }));
+    vi.stubGlobal('fetch', mk({ updateAvailable: true, containerName: 'dockhand' }));
+    let d = await loadInstance(newInstance('dockhand', { url: 'http://d:3000', key: 'K' }));
+    expect(d.foot).toBe('Dockhand update available'); expect(d.badge).toBe(1);
+    vi.stubGlobal('fetch', mk({ updateAvailable: false }));
+    d = await loadInstance(newInstance('dockhand', { url: 'http://d:3000', key: 'K' }));
+    expect(d.foot).toBe(''); expect(d.badge).toBe(0);
+    vi.stubGlobal('fetch', mk(null));
+    d = await loadInstance(newInstance('dockhand', { url: 'http://d:3000', key: 'K' }));
+    expect(d.foot).toBe(''); expect(d.badge).toBe(0);
+  });
   it('grimmory logs in, then reads version, libraries and recent books', async () => {
     const f = vi.fn(async (u, o) => json(u.endsWith('/auth/login') ? { accessToken: 'tok', refreshToken: 'r', expires: 1 } : u.endsWith('/version') ? { current: 'v2.3.0', latest: 'v2.4.0' } : u.endsWith('/libraries') ? [{ id: 1 }, { id: 2 }] : u.includes('/app/series') ? { content: [{ seriesName: 'Dune', bookCount: 4, seriesTotal: 6, booksRead: 2, authors: ['Frank Herbert'] }, { seriesName: 'Done', bookCount: 2, seriesTotal: 2, booksRead: 2 }], totalElements: 48 } : [{ id: 7, title: 'Dune', authors: ['Frank Herbert'], seriesName: 'Dune', seriesNumber: 1 }])); vi.stubGlobal('fetch', f);
     const d = await loadInstance(newInstance('grimmory', { url: 'http://g:6060', user: 'u', pass: 'p' }));
