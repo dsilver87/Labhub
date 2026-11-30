@@ -176,3 +176,5 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 .w.stale>:not(header){opacity:.6}.item .su .err{color:var(--err)}.tile .edot{width:8px;height:8px;border-radius:50%;background:var(--err);flex:none}
 
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin:0 0 16px;overflow-x:auto;overflow-y:hidden}.tabs a{padding:8px 12px;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}.tabs a:hover{color:var(--text)}.tabs a.on{color:var(--accent-text);border-bottom-color:var(--accent)}
+.doc h2[id],.doc .svcdoc[id]{scroll-margin-top:12px}.toc{margin:12px 0 4px;padding:10px 14px;background:var(--surface2);border:1px solid var(--rule);border-radius:8px}.toc ul{margin:0;padding:0;list-style:none;columns:2;column-gap:24px}.toc li{margin:2px 0;break-inside:avoid}.toc a{text-decoration:none}.toc a:hover{text-decoration:underline}
+.svcdoc{padding:2px 0 6px;border-top:1px solid var(--rule);margin-top:10px}.svcdoc h3{margin:10px 0 2px}.svcdoc .port{color:var(--muted);font-weight:400;font-size:12px}@media (max-width:700px){.toc ul{columns:1}}
