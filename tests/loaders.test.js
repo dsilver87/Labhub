@@ -219,6 +219,14 @@ describe('controls', () => {
     const { d } = await run('dockhand', { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => (u.includes('pending') ? { environmentId: 1, pendingUpdates: [{ containerId: 'c1', containerName: 'web', hasImageUpdate: true }, { containerId: 'c2', containerName: 'db', hasImageUpdate: false }] } : [{ id: 'c1', name: 'web', state: 'running' }, { id: 'c2', name: 'db', state: 'running' }]) }, { controls: true });
     expect(d.stats[1].v).toBe(1); expect(d.badge).toBe(1); expect(d.extra[0].rows.filter(r => r.badge).map(r => r.title)).toEqual(['web']); expect(d.controls.map(c => c.label)).toContain('Update all (1)');
   });
+  it('dockhand lists every container with its stack, and updates several at once', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ id: 'c' + i, name: 'n' + i, state: 'running', labels: i < 3 ? { 'com.docker.compose.project': 'servarr' } : {} }));
+    const { d } = await run('dockhand', { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => (u.includes('pending') ? { pendingUpdates: [] } : many) }, { controls: true });
+    expect(d.extra[0].rows.length).toBe(20); expect(d.extra[0].filter).toBe('containers'); expect(d.extra[0].rows.filter(r => r.stack === 'servarr').length).toBe(3);
+    const f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f);
+    expect(await act(on('dockhand'), '1:c1|web,1:c2|db', 'update-many')).toBe('Updated 2 containers');
+    expect(calls(f)).toEqual(['POST http://h:1/api/containers/c1/update?env=1', 'POST http://h:1/api/containers/c2/update?env=1']);
+  });
   it('tautulli terminate and prowlarr testall report', async () => {
     let f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f); await act(on('tautulli'), 'sid1', 'terminate'); expect(f.mock.calls[0][0]).toContain('cmd=terminate_session&session_id=sid1');
     f = vi.fn(async () => json([{ isValid: true }, { isValid: false }])); vi.stubGlobal('fetch', f); expect(await act(on('prowlarr'), null, 'testall')).toMatch(/1 indexer failed/);

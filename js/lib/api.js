@@ -289,9 +289,9 @@ const L = {
         const s = containerStatus(state, bad);
         const actions = !inst.controls ? undefined : state === 'running' ? [{ key: 'restart', label: 'Restart', confirm: `Restart ${name}?` }, { key: 'stop', label: 'Stop', danger: true, confirm: `Stop ${name}?` }] : [{ key: 'start', label: 'Start' }];
         if (actions && upd) actions.unshift({ key: 'update', label: 'Update', primary: true, confirm: `Pull the new image and recreate ${name}?` });
-        return { id: `${p.env.id}:${cid}`, title: name, sub: String(x.image ?? x.Image ?? ''), badge: upd ? 'update' : undefined, right: s.label, pill: s.tone, rank: bad ? 0 : upd ? 1 : state !== 'running' ? 2 : 3, ...(actions ? { actions } : {}) };
-      })).sort((a, c) => a.rank - c.rank).slice(0, 8);
-      if (rows.length) extra.push({ title: 'Containers', rows });
+        return { id: `${p.env.id}:${cid}`, title: name, sub: String(x.image ?? x.Image ?? ''), stack: String(x.labels?.['com.docker.compose.project'] || ''), badge: upd ? 'update' : undefined, right: s.label, pill: s.tone, rank: bad ? 0 : upd ? 1 : state !== 'running' ? 2 : 3, ...(actions ? { actions } : {}) };
+      })).sort((a, c) => a.rank - c.rank).slice(0, 300);
+      if (rows.length) extra.push({ title: 'Containers', rows, filter: 'containers' });
     }
     return { badge: sum('upd') + sum('unhealthy'), stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
       listTitle: 'Environments', rows: per.map(p => ({ id: p.env.id, title: p.env.name || 'Environment ' + p.env.id, sub: `${p.running} of ${p.total} running`, right: p.upd ? p.upd + ' updates' : '', progress: pct(p.running, p.total) })),
@@ -524,6 +524,12 @@ export async function act(inst, id, key) {
       }
       if (!found.length) return 'No updates found. If Dockhand is still checking, refresh in a minute.';
       const names = found.map(c => c.name); return `${names.length} update${names.length === 1 ? '' : 's'} available: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}`;
+    }
+    if (key === 'update-many') {
+      const todo = String(id || '').split(',').filter(Boolean).map(x => { const [ref, ...nm] = x.split('|'), [env, ...c] = ref.split(':'); return { env, id: c.join(':'), name: nm.join('|') || c.join(':') }; }), bad = [];
+      for (const c of todo) { try { await req(`${b}/api/containers/${encodeURIComponent(c.id)}/update?env=${c.env}`, { method: 'POST', headers: H, timeout: 60000 }); } catch { bad.push(c.name); } }
+      if (!todo.length) return 'Nothing to update';
+      return bad.length ? `Updated ${todo.length - bad.length}, failed: ${bad.join(', ')}` : `Updated ${todo.length} container${todo.length === 1 ? '' : 's'}`;
     }
     if (key === 'update-all') {
       const todo = (await Promise.all((await envIds()).map(async e => (await dockhandPending(b, H, e)).map(c => ({ ...c, env: e }))))).flat(), bad = [];

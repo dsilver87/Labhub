@@ -22,7 +22,7 @@ export const VIEWS = {
   sonarr: arr, radarr: arr, nzbget: dl, sabnzbd: dl,
   seerr: [main('requests', 'Requests'), stats, searchView],
   plex: [main('streams', 'Streams'), stats], jellyfin: [main('streams', 'Streams'), extra0('latest', 'Recently added'), stats], tautulli: [main('streams', 'Streams'), stats],
-  dockhand: [main('environments', 'Environments'), extra0('containers', 'Containers', true), stats],
+  dockhand: [main('environments', 'Environments'), { key: 'containers', label: 'Containers', pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: 'Containers', controls: d.controls, filter: 'containers' }) }, stats],
   proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats, updatesView],
   audiobookshelf: [main('list', 'Continue listening'), stats], kavita: [main('list', 'Recently added'), stats],
   prowlarr: [main('health', 'Health'), stats, searchView], 'home-assistant': [main('entities', 'Entities'), stats],
