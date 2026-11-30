@@ -7,6 +7,12 @@ export function bytes2(n) {
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return (i === 0 ? Math.round(n) : n.toFixed(2)) + ' ' + u[i];
 }
+// A live rate given in Mbps, with its unit: Kbps under 1 Mbps (like the UniFi portal), one decimal to 10, then whole Mbps.
+export function mbpsText(n) {
+  if (n === null || n === undefined || !Number.isFinite(+n)) return '–';
+  const v = +n;
+  return v < 1 ? Math.round(v * 1000) + ' Kbps' : v < 10 ? v.toFixed(1) + ' Mbps' : Math.round(v) + ' Mbps';
+}
 export function bytes(n) {
   if (!Number.isFinite(n)) return '–';
   const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;

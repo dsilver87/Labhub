@@ -1,4 +1,4 @@
-import { relDay, pad, dateISO, rate, bytes, bytes2, eta, pct, b64 } from './format.js';
+import { relDay, pad, dateISO, rate, bytes, bytes2, mbpsText, eta, pct, b64 } from './format.js';
 import { SERVICES, hasWidget } from './services.js';
 import { demoData } from './demo.js';
 import { shapeOf, cleanPath } from './diag.js';
@@ -381,13 +381,13 @@ const L = {
     const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
     // One Internet widget: live Mbps in the tiles when the gateway reports them (else the last speed test), the last speed test underneath.
     const hasLive = rxl !== null || txl !== null, lat = [pick('latency'), ping].map(num).find(v => v > 0) ?? null;
-    const tileDown = hasLive ? { k: 'Down now', v: mbps(rxl) } : { k: speed ? 'Down Mbps' : 'Down now', v: speed ? mbps(num(down)) : '–' };
-    const tileUp = hasLive ? { k: 'Up now', v: mbps(txl) } : { k: speed ? 'Up Mbps' : 'Up now', v: speed ? mbps(num(upl)) : '–' };
+    const tileDown = hasLive ? { k: 'Down now', v: mbpsText(rxl) } : { k: speed ? 'Down Mbps' : 'Down now', v: speed ? mbps(num(down)) : '–' };
+    const tileUp = hasLive ? { k: 'Up now', v: mbpsText(txl) } : { k: speed ? 'Up Mbps' : 'Up now', v: speed ? mbps(num(upl)) : '–' };
     const internet = !hasNet ? { stats: [{ k: 'Status', v: '–' }], foot: 'Internet details could not be read. Run diagnostics for this service.', health: [], speed: false }
       : { stats: [{ k: 'Status', v: ok ? 'Online' : st === 'warning' ? 'Degraded' : 'Offline', tone: ok ? 'ok' : st === 'warning' ? 'warn' : 'bad' }, tileDown, tileUp, { k: 'Ping', v: lat === null ? '–' : Math.round(lat) + ' ms' }],
         foot: [[wan?.isp_name, wan?.wan_ip].filter(Boolean).join(' · '), speed ? `Speed test ${mbps(num(down))} ↓ ${mbps(num(upl))} ↑ Mbps${last ? ' · ' + ago(last * 1000) : ''}` : 'No speed test result yet'].filter(Boolean).join('\n'),
         health: ok ? [] : [{ source: 'internet', type: st === 'warning' ? 'warning' : 'error', message: st === 'warning' ? 'Internet is degraded' : 'Internet is down' }], speed,
-        src: `health ${num(hDown) ?? '–'}/${num(hUp) ?? '–'} Mbps${hLast ? ', ' + ago(hLast * 1000) : ''}; device ${ds ? `${num(ds.xput_download) ?? '–'}/${num(ds.xput_upload) ?? '–'} Mbps${dLast ? ', ' + ago(dLast * 1000) : ''}` : 'no speedtest-status'}; live ${hasLive ? `${mbps(rxl)}/${mbps(txl)} Mbps` : 'not reported'}` };
+        src: `health ${num(hDown) ?? '–'}/${num(hUp) ?? '–'} Mbps${hLast ? ', ' + ago(hLast * 1000) : ''}; device ${ds ? `${num(ds.xput_download) ?? '–'}/${num(ds.xput_upload) ?? '–'} Mbps${dLast ? ', ' + ago(dLast * 1000) : ''}` : 'no speedtest-status'}; live ${hasLive ? `${mbpsText(rxl)} / ${mbpsText(txl)}` : 'not reported'}` };
     const multi = (Array.isArray(sites.data) ? sites.data : []).length > 1;
     const network = { stats: [{ k: 'Clients', v: total }, { k: 'Wi-Fi', v: wifi }, { k: 'Wired', v: wired }, { k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }],
       foot: !D.length ? '' : [multi ? site.name : '', bad.length ? `${bad.length} offline` : 'All devices online', upd ? `${upd} firmware update${upd > 1 ? 's' : ''}` : 'no firmware updates'].filter(Boolean).join(' · ') };
