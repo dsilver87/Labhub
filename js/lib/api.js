@@ -59,6 +59,8 @@ const s2 = n => pad(n);
 const DSM_STATE = { attention: 'Needs attention', degraded: 'Degraded', crashed: 'Crashed', failed: 'Failed', background: 'Checking', repairing: 'Repairing', expanding: 'Expanding' };
 
 // Percent used: whole numbers, but two decimals from 99% so a nearly full volume does not read as 100%.
+// Used space as a colour: green under 95%, yellow from 95%, red from 98%. DSM's own "attention" flag keeps it at least yellow.
+export const volumeTone = (p, attention) => (p >= 98 ? 'bad' : p >= 95 || attention ? 'warn' : 'ok');
 const usedText = (used, tot) => { const p = tot ? (used / tot) * 100 : 0; return (p >= 99 ? p.toFixed(2) : Math.round(p)) + '%'; };
 // DSM updates. The check asks Synology's servers, so it is slow: keep each answer for an hour.
 const DSM_UPD = new Map();
@@ -340,7 +342,11 @@ const L = {
       const up = String(S.up_time ?? ''); let upSec = NaN;
       if (/^\d+:\d+:\d+$/.test(up)) { const [h, mi, s] = up.split(':').map(Number); upSec = h * 3600 + mi * 60 + s; } else if (/^\d+$/.test(up)) upSec = +up;
       const days = Number.isFinite(upSec) ? (upSec >= 86400 ? Math.floor(upSec / 86400) + 'd ' + Math.floor((upSec % 86400) / 3600) + 'h' : eta(upSec)) : '–';
-      const rows = (O.volumes || []).map(v => { const tot = +v.size?.total || 0, used = +v.size?.used || 0; return { id: v.id, title: (v.vol_path || v.id || 'Volume').replace('/', ''), sub: `${bytes2(Math.max(0, tot - used))} free of ${bytes2(tot)}`, ...(v.status === 'normal' ? { right: usedText(used, tot), ...(pct(used, tot) >= 95 ? { tone: 'warn' } : {}) } : { right: DSM_STATE[v.status] || String(v.status), tone: ['crashed', 'failed', 'deleting'].includes(v.status) ? 'bad' : 'warn' }), progress: pct(used, tot) }; });
+      const rows = (O.volumes || []).map(v => {
+        const tot = +v.size?.total || 0, used = +v.size?.used || 0, p = pct(used, tot), st = v.status, fault = st && st !== 'normal' && st !== 'attention';
+        const tone = fault ? (['crashed', 'failed', 'deleting'].includes(st) ? 'bad' : 'warn') : volumeTone(p, st === 'attention');
+        return { id: v.id, title: (v.vol_path || v.id || 'Volume').replace('/', ''), sub: `${bytes2(Math.max(0, tot - used))} free of ${bytes2(tot)}`, right: fault ? DSM_STATE[st] || String(st) : usedText(used, tot), tone, progress: p, progressTone: tone };
+      });
       const bad = (O.volumes || []).filter(v => v.status && v.status !== 'normal').length + (O.disks || []).filter(d => d.status && !['normal', 'initialized'].includes(d.status)).length;
       const stats = [{ k: 'CPU', v: cpu == null ? '–' : Math.round(cpu) + '%' }, { k: 'RAM', v: ram == null ? '–' : Math.round(ram) + '%' }, { k: 'Temp', v: maxT > 0 ? maxT + ' °C' : '–', tone: S.temperature_warning ? 'warn' : undefined }, { k: 'Uptime', v: days }];
       const free = (O.volumes || []).reduce((a, v) => a + Math.max(0, (+v.size?.total || 0) - (+v.size?.used || 0)), 0), anyVol = (O.volumes || []).length > 0;

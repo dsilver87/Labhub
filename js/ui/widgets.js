@@ -18,7 +18,7 @@ function rowEl(inst, row, ctx) {
   const right = btns && lab ? h('div', { class: 'acts', style: { alignItems: 'center' } }, ...(row.pill ? [btns, lab] : [lab, btns])) : btns || lab;
   return h('div', { class: 'item' }, hasPoster ? poster(inst, row, ctx) : null,
     h('div', { class: 'tx' }, h('div', { class: 'ti', title: row.title }, row.title), row.sub || row.badge ? h('div', { class: 'su' }, row.sub, row.badge ? h('span', { class: 'chip pill pill-acc' }, row.badge) : null) : null,
-      row.progress != null ? h('div', { class: 'bar' }, h('i', { style: { width: Math.min(100, row.progress) + '%' } })) : null), right);
+      row.progress != null ? h('div', { class: 'bar' + (row.progressTone ? ' bt-' + row.progressTone : '') }, h('i', { style: { width: Math.min(100, row.progress) + '%' } })) : null), right);
 }
 // The service's own warnings (e.g. an indexer it can't reach). Quiet when there are none.
 function healthEl(list) {

@@ -1,3 +1,4 @@
+import { volumeTone } from '../js/lib/api.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { loadInstance, act, cmpVer } from '../js/lib/api.js';
 import { viewData } from '../js/lib/views.js';
@@ -66,7 +67,7 @@ describe('synology', () => {
       return ok({ volumes: [{ id: 'volume_1', vol_path: '/volume1', status: 'attention', size: { total: '1000', used: '1000' } }, { id: 'volume_2', vol_path: '/volume2', status: 'normal', size: { total: '1000', used: '960' } }], disks: [] }); });
     vi.stubGlobal('fetch', f);
     const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'mon', pass: 'p' }));
-    expect(d.rows[0]).toMatchObject({ right: 'Needs attention', tone: 'warn' }); expect(d.rows[1]).toMatchObject({ right: '96%', tone: 'warn' }); expect(d.rows[0].sub).toBe('0 B free of 1000 B');
+    expect(d.rows[0]).toMatchObject({ right: '100.00%', tone: 'bad', progressTone: 'bad' }); expect(d.rows[1]).toMatchObject({ right: '96%', tone: 'warn', progressTone: 'warn' }); expect(d.rows[0].sub).toBe('0 B free of 1000 B');
     expect(d.health).toEqual([expect.objectContaining({ type: 'warning', message: expect.stringContaining('volume1: needs attention') })]); expect(d.badge).toBe(1);
   });
   it('bad password is an auth error', async () => {
@@ -110,6 +111,14 @@ describe('synology free space', () => {
       if (api === 'SYNO.Storage.CGI.Storage') return ok({ volumes: [{ id: 'volume_1', vol_path: '/volume1', status: 'normal', size: { total: String(tot), used: String(tot - free) } }], disks: [] });
       return ok({}); }));
     const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p', updates: [] }));
-    expect(d.rows[0].sub).toBe('85.44 GB free of 20.90 TB'); expect(d.rows[0].right).toBe('99.60%'); expect(d.rows[0].tone).toBe('warn'); expect(d.foot).toBe('DS918+ · 85.44 GB free');
+    expect(d.rows[0].sub).toBe('85.44 GB free of 20.90 TB'); expect(d.rows[0].right).toBe('99.60%'); expect(d.rows[0].tone).toBe('bad'); expect(d.foot).toBe('DS918+ · 85.44 GB free');
+  });
+});
+
+describe('volume colour', () => {
+  it('is green under 95, yellow from 95, red from 98, and never green when DSM flags attention', () => {
+    expect([0, 50, 94.99].map(p => volumeTone(p))).toEqual(['ok', 'ok', 'ok']);
+    expect([95, 97.99].map(p => volumeTone(p))).toEqual(['warn', 'warn']); expect([98, 99.6, 100].map(p => volumeTone(p))).toEqual(['bad', 'bad', 'bad']);
+    expect(volumeTone(40, true)).toBe('warn'); expect(volumeTone(99, true)).toBe('bad');
   });
 });
