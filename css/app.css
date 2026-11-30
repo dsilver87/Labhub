@@ -179,3 +179,4 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 .doc h2[id],.doc .svcdoc[id]{scroll-margin-top:12px}.toc{margin:12px 0 4px;padding:10px 14px;background:var(--surface2);border:1px solid var(--rule);border-radius:8px}.toc ul{margin:0;padding:0;list-style:none;columns:2;column-gap:24px}.toc li{margin:2px 0;break-inside:avoid}.toc a{text-decoration:none}.toc a:hover{text-decoration:underline}
 .svcdoc{padding:2px 0 6px;border-top:1px solid var(--rule);margin-top:10px}.svcdoc h3{margin:10px 0 2px}.svcdoc .port{color:var(--muted);font-weight:400;font-size:12px}@media (max-width:700px){.toc ul{columns:1}}
 .row.sub{padding-left:22px}.doc .svcdoc.flash{background:color-mix(in srgb,var(--accent) 12%,transparent);transition:background .4s}.row[aria-current]{font-weight:600}
+.item .su .xsep{margin:0 8px;color:var(--faint)}.prow .su{overflow-wrap:anywhere}
