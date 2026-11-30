@@ -446,6 +446,15 @@ export async function ping(inst) {
 }
 const json = o => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
 // Returns a short message for the UI. Every action needs inst.controls to be on.
+// Pull the newest image and recreate one container, keeping its configuration. Dockhand's own Update all uses this
+// call: the single-container update endpoint only recreates from the image already on the host unless told to repull.
+async function dockhandUpdate(b, H, env, cid) {
+  const r = await req(`${b}/api/containers/batch-update?env=${env}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ containerIds: [cid] }), timeout: 300000 });
+  const x = r?.results?.[0];
+  if (x && x.success === false) throw new Error(x.error || 'Dockhand could not update it');
+  if (!x && r?.success === false) throw new Error(r.error || 'Dockhand could not update it');
+  return /^skipped/i.test(String(x?.error || '')) ? 'skipped' : 'ok';
+}
 // Dockhand's pending-updates reply: { pendingUpdates: [{ containerId, containerName, hasImageUpdate, ... }] }. Older shapes (a bare array, or `updates`) still work.
 export function dockhandUpdates(v) {
   const a = Array.isArray(v) ? v : Array.isArray(v?.pendingUpdates) ? v.pendingUpdates : Array.isArray(v?.updates) ? v.updates : [];
@@ -527,20 +536,28 @@ export async function act(inst, id, key) {
     }
     if (key === 'update-many') {
       const todo = String(id || '').split(',').filter(Boolean).map(x => { const [ref, ...nm] = x.split('|'), [env, ...c] = ref.split(':'); return { env, id: c.join(':'), name: nm.join('|') || c.join(':') }; }), bad = [];
-      for (const c of todo) { try { await req(`${b}/api/containers/${encodeURIComponent(c.id)}/update?env=${c.env}`, { method: 'POST', headers: H, timeout: 60000 }); } catch { bad.push(c.name); } }
+      let skipped = 0;
+      for (const c of todo) { try { if ((await dockhandUpdate(b, H, c.env, c.id)) === 'skipped') skipped++; } catch { bad.push(c.name); } }
       if (!todo.length) return 'Nothing to update';
-      return bad.length ? `Updated ${todo.length - bad.length}, failed: ${bad.join(', ')}` : `Updated ${todo.length} container${todo.length === 1 ? '' : 's'}`;
+      const done = todo.length - bad.length - skipped;
+      return [`Updated ${done}`, skipped ? `${skipped} skipped (dockhand.update=false)` : '', bad.length ? `failed: ${bad.join(', ')}` : ''].filter(Boolean).join(', ');
     }
     if (key === 'update-all') {
       const todo = (await Promise.all((await envIds()).map(async e => (await dockhandPending(b, H, e)).map(c => ({ ...c, env: e }))))).flat(), bad = [];
-      for (const c of todo) { try { await req(`${b}/api/containers/${encodeURIComponent(c.id)}/update?env=${c.env}`, { method: 'POST', headers: H, timeout: 60000 }); } catch { bad.push(c.name); } }
+      let skipped = 0;
+      for (const c of todo) { try { if ((await dockhandUpdate(b, H, c.env, c.id)) === 'skipped') skipped++; } catch { bad.push(c.name); } }
       if (!todo.length) return 'Nothing to update';
-      return bad.length ? `Updated ${todo.length - bad.length}, failed: ${bad.join(', ')}` : `Updated ${todo.length} container${todo.length === 1 ? '' : 's'}`;
+      const done = todo.length - bad.length - skipped;
+      return [`Updated ${done}`, skipped ? `${skipped} skipped (dockhand.update=false)` : '', bad.length ? `failed: ${bad.join(', ')}` : ''].filter(Boolean).join(', ');
     }
-    if (['start', 'stop', 'restart', 'update'].includes(key)) {
+    if (key === 'update') {
+      const [env, ...rest] = String(id).split(':');
+      return (await dockhandUpdate(b, H, env, rest.join(':'))) === 'skipped' ? 'Skipped: this container has dockhand.update=false' : 'Updated';
+    }
+    if (['start', 'stop', 'restart'].includes(key)) {
       const [env, ...rest] = String(id).split(':'), cid = rest.join(':');
-      await req(`${b}/api/containers/${encodeURIComponent(cid)}/${key}?env=${env}`, { method: 'POST', headers: H, timeout: key === 'update' ? 60000 : 20000 });
-      return { start: 'Started', stop: 'Stopped', restart: 'Restarted', update: 'Update started' }[key];
+      await req(`${b}/api/containers/${encodeURIComponent(cid)}/${key}?env=${env}`, { method: 'POST', headers: H, timeout: 20000 });
+      return { start: 'Started', stop: 'Stopped', restart: 'Restarted' }[key];
     }
   }
   throw new Error('Unsupported action');

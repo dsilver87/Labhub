@@ -194,7 +194,7 @@ describe('controls', () => {
     expect(rows.map(r => [r.right, r.pill])).toEqual([['running', 'ok'], ['stopped', 'bad'], ['running', 'ok']]);
     const f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f);
     await act(on('dockhand'), '1:c2', 'update');
-    expect(calls(f)).toEqual(['POST http://h:1/api/containers/c2/update?env=1']); expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer K');
+    expect(calls(f)).toEqual(['POST http://h:1/api/containers/batch-update?env=1']); expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer K'); expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ containerIds: ['c2'] });
   });
   it('dockhand lists containers read-only without Controls, with status pills', async () => {
     const { d } = await run('dockhand', { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => u.includes('pending') ? [] : [{ id: 'a', name: 'a', state: 'running', health: 'unhealthy' }, { id: 'b', name: 'b', state: 'paused' }, { id: 'c', name: 'c', state: 'exited' }, { id: 'd', name: 'd', state: 'running' }] }, {});
@@ -212,7 +212,7 @@ describe('controls', () => {
       const p = act(on('dockhand'), null, 'check-updates'); await vi.advanceTimersByTimeAsync(20000);
       expect(await p).toBe('2 updates available: web, db'); expect(calls(f).some(c => c.startsWith('POST') && c.includes('check-updates?env=1'))).toBe(true);
       f = routed(map); vi.stubGlobal('fetch', f); await act(on('dockhand'), null, 'update-all');
-      expect(calls(f).filter(c => c.startsWith('POST'))).toEqual(['POST http://h:1/api/containers/c1/update?env=1', 'POST http://h:1/api/containers/c2/update?env=1']);
+      expect(calls(f).filter(c => c.startsWith('POST'))).toEqual(['POST http://h:1/api/containers/batch-update?env=1', 'POST http://h:1/api/containers/batch-update?env=1']);
     } finally { vi.useRealTimers(); }
   });
   it('dockhand reads the real pending-updates shape and ignores entries without an image update', async () => {
@@ -224,8 +224,19 @@ describe('controls', () => {
     const { d } = await run('dockhand', { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => (u.includes('pending') ? { pendingUpdates: [] } : many) }, { controls: true });
     expect(d.extra[0].rows.length).toBe(20); expect(d.extra[0].filter).toBe('containers'); expect(d.extra[0].rows.filter(r => r.stack === 'servarr').length).toBe(3);
     const f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f);
-    expect(await act(on('dockhand'), '1:c1|web,1:c2|db', 'update-many')).toBe('Updated 2 containers');
-    expect(calls(f)).toEqual(['POST http://h:1/api/containers/c1/update?env=1', 'POST http://h:1/api/containers/c2/update?env=1']);
+    expect(await act(on('dockhand'), '1:c1|web,1:c2|db', 'update-many')).toBe('Updated 2');
+    expect(calls(f)).toEqual(['POST http://h:1/api/containers/batch-update?env=1', 'POST http://h:1/api/containers/batch-update?env=1']);
+  });
+  it('dockhand update pulls via batch-update and reports what Dockhand says', async () => {
+    const reply = r => { const f = vi.fn(async () => json(r)); vi.stubGlobal('fetch', f); return f; };
+    reply({ success: true, results: [{ containerId: 'c1', containerName: 'web', success: true }] });
+    expect(await act(on('dockhand'), '1:c1', 'update')).toBe('Updated');
+    reply({ success: true, results: [{ containerId: 'c1', containerName: 'web', success: true, error: 'Skipped - dockhand.update=false label' }] });
+    expect(await act(on('dockhand'), '1:c1', 'update')).toMatch(/Skipped/);
+    reply({ success: false, results: [{ containerId: 'c1', containerName: 'web', success: false, error: 'pull access denied' }] });
+    await expect(act(on('dockhand'), '1:c1', 'update')).rejects.toThrow('pull access denied');
+    reply({ success: false, results: [{ success: false, error: 'x' }, { success: true }] });
+    expect(await act(on('dockhand'), '1:a|a,1:b|b', 'update-many')).toBe('Updated 0, failed: a, b');
   });
   it('tautulli terminate and prowlarr testall report', async () => {
     let f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f); await act(on('tautulli'), 'sid1', 'terminate'); expect(f.mock.calls[0][0]).toContain('cmd=terminate_session&session_id=sid1');
