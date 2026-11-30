@@ -36,6 +36,12 @@ describe('loaders', () => {
     expect(await loadInstance(newInstance('custom', { url: 'http://g' }))).toBeNull();
     expect((await loadInstance(newInstance('plex'), { demo: true })).stats.length).toBe(3);
   });
+  it('dockhand collapses pending containers into one count row with a few names', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e'], f = vi.fn(async url => url.includes('/environments') ? json([{ id: 1, name: 'P' }]) : url.includes('/containers?') ? json(names.map(n => ({ id: 'i' + n, name: n, state: 'running' }))) : url.includes('self-update') ? json({ updateAvailable: false }) : json({ pendingUpdates: names.slice(0, 4).map(n => ({ containerId: 'i' + n, containerName: n, hasImageUpdate: true })) }));
+    vi.stubGlobal('fetch', f);
+    const d = await loadInstance(newInstance('dockhand', { url: 'http://d:3000', key: 'K' }));
+    expect(d.appUpdates).toEqual([expect.objectContaining({ title: 'Containers', count: 4, sub: 'a, b, c +1 more', right: '4 updates', to: 'containers' })]);
+  });
   it('dockhand reports its own update from self-update/check, and survives it failing', async () => {
     const mk = self => vi.fn(async url => url.includes('/environments') ? json([{ id: 1, name: 'Production' }]) : url.includes('/containers?') ? json([{ id: 'c1', name: 'app', state: 'running' }]) : url.includes('self-update') ? (self ? json(self) : json({}, 404)) : json({ pendingUpdates: [] }));
     vi.stubGlobal('fetch', mk({ updateAvailable: true, containerName: 'dockhand' }));
@@ -107,7 +113,7 @@ describe('synology updates', () => {
     vi.stubGlobal('fetch', mk());
     const i = newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p' }), d = await loadInstance(i);
     expect(d.stats.at(-1)).toEqual({ k: 'Updates', v: 2, tone: 'warn' }); expect(d.extra).toBeUndefined();
-    expect(d.appUpdates.map(x => x.title)).toEqual(['DSM', 'Container Manager']); expect(d.appUpdates[1].sub).toBe('24.0.2-1535 → 24.0.2-1543');
+    expect(d.appUpdates.map(x => x.title)).toEqual(['DSM', 'Synology apps']); expect(d.appUpdates[1]).toMatchObject({ count: 1, sub: 'Container Manager', right: '1 update', to: 'updates' });
     const u = viewData(i, 'updates', d).extra; expect(u.map(x => x.title)).toEqual(['OS', 'Apps']);
     expect(u[0].rows[0].title).toBe('DSM update available'); expect(u[1].rows[0]).toMatchObject({ title: 'Container Manager', sub: '24.0.2-1535 → 24.0.2-1543' });
   });

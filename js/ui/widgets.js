@@ -176,7 +176,7 @@ export function collectAppUpdates(sources, cache) {
   for (const inst of sources) {
     const st = cache[inst.id] || {}, list = st.data?.appUpdates;
     if (!st.data && !st.error) { loading = true; continue; }
-    if (list?.length) { pending += list.length; groups.push({ inst, rows: list, error: st.error || '', kind: st.kind }); }
+    if (list?.length) { pending += list.reduce((n, x) => n + (x.count || 1), 0); groups.push({ inst, rows: list, error: st.error || '', kind: st.kind }); }
     else if (st.error) groups.push({ inst, rows: [], error: st.error, kind: st.kind });
     else if (list) current.push(inst);
     else unchecked.push(inst);
@@ -189,7 +189,11 @@ export function updatesEl(sources, ctx, wid) {
   const body = [];
   for (const g of r.groups) {
     body.push(h('div', { class: 'lt', style: { margin: '10px 0 4px' } }, label(g.inst)));
-    const rows = g.rows.map(x => rowEl(g.inst, x, ctx));
+    const rows = g.rows.map(x => {
+      const el = rowEl(g.inst, x, ctx);
+      if (x.to && ctx.goto && !ctx.editing) { const go = () => ctx.goto(g.inst, x.to); el.classList.add('clk'); el.setAttribute('role', 'link'); el.tabIndex = 0; el.title = 'Show the details'; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); }; }
+      return el;
+    });
     if (g.error) rows.push(rowEl(g.inst, { id: 'err', title: sentence(g.error), sub: g.rows.length ? 'showing the last result' : "couldn't check", right: errLabel(g.kind), pill: 'bad' }, ctx));
     body.push(h('div', { class: 'list' }, rows));
   }

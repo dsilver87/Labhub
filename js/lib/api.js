@@ -270,6 +270,7 @@ const L = {
       listTitle: 'Continue listening', rows: items.slice(0, 6).map(i => ({ id: i.id, title: i.media?.metadata?.title || 'Untitled', sub: i.media?.metadata?.authorName || '', poster: `/api/items/${i.id}/cover`, posterAuth: 'Bearer ' + inst.key })) };
   },
   async dockhand(inst) {
+    const dhUpdates = (self, selfUpd, n, extra) => (self || n) ? [...(selfUpd ? [{ id: 'self', title: 'Dockhand', sub: 'New image available', right: 'update', pill: 'acc' }] : []), ...(n ? [countRow('containers', 'Containers', n, 'container', (extra[0]?.rows || []).filter(r => r.badge === 'update').map(r => r.title), 'containers')] : [])] : undefined;
     const b = base(inst), H = { Accept: 'application/json', ...(inst.key ? { Authorization: 'Bearer ' + inst.key } : {}) }, get = p => req(b + p, { headers: H });
     const list = v => (Array.isArray(v) ? v : Array.isArray(v?.containers) ? v.containers : Array.isArray(v?.data) ? v.data : []);
     const envs = inst.env ? [{ id: inst.env, name: 'Environment ' + inst.env }] : list(await get('/api/environments')).slice(0, 6);
@@ -298,7 +299,7 @@ const L = {
       })).sort((a, c) => a.rank - c.rank).slice(0, 300);
       if (rows.length) extra.push({ title: 'Containers', rows, filter: 'containers' });
     }
-    return { badge: sum('upd') + sum('unhealthy'), appUpdates: self ? (selfUpd ? [{ id: 'self', title: 'Dockhand', sub: 'New image available', right: 'update', pill: 'acc' }] : []) : undefined, stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
+    return { badge: sum('upd') + sum('unhealthy'), appUpdates: dhUpdates(self, selfUpd, sum('upd'), extra), stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
       listTitle: 'Environments', rows: per.map(p => ({ id: p.env.id, title: p.env.name || 'Environment ' + p.env.id, sub: `${p.running} of ${p.total} running`, right: p.upd ? p.upd + ' updates' : '', progress: pct(p.running, p.total) })),
       extra, controls: inst.controls ? [{ key: 'check-updates', label: 'Check for updates' }, ...(sum('upd') > 0 ? [{ key: 'update-all', label: `Update all (${sum('upd')})`, confirm: `Update ${sum('upd')} container${sum('upd') === 1 ? '' : 's'}? Each pulls its new image and is recreated.` }] : [])] : undefined };
   },
@@ -380,7 +381,7 @@ const L = {
       const nOs = du?.available ? 1 : 0, nApp = (pk || []).length;
       const checked = du != null || pk != null;
       if (checked) stats.push({ k: 'Updates', v: nOs + nApp, tone: nOs + nApp ? 'warn' : undefined });
-      const appUpdates = !checked ? undefined : [...(du?.available ? [{ id: 'dsm', title: 'DSM', sub: du.version || 'Update available', right: 'update', pill: 'acc' }] : []), ...(pk || []).map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', pill: 'acc' }))];
+      const appUpdates = !checked ? undefined : [...(du?.available ? [{ id: 'dsm', title: 'DSM', sub: du.version || 'Update available', right: 'update', pill: 'acc', to: 'updates' }] : []), ...(nApp ? [countRow('apps', 'Synology apps', nApp, 'package', pk.map(p => p.name), 'updates')] : [])];
       return { badge: bad, stats, appUpdates, listTitle: rows.length ? 'Volumes' : '', rows, health, foot, updates: { os: du ? { available: !!du.available, version: du.version } : null, apps: pk } };
     } finally { req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'logout', session: 'Core', _sid: sid })).catch(() => {}); }
   },
@@ -474,6 +475,8 @@ export async function ping(inst) {
 }
 const json = o => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
 // Returns a short message for the UI. Every action needs inst.controls to be on.
+// One collapsed row for a long list in the Updates widget: a count, a few names, and where it opens (`to` is a view of the same service).
+export const countRow = (id, title, n, noun, names, to) => ({ id, title, count: n, sub: n ? [names.slice(0, 3).join(', '), names.length > 3 ? `+${names.length - 3} more` : ''].filter(Boolean).join(' ') || `${n} ${noun}${n === 1 ? '' : 's'}` : '', right: `${n} update${n === 1 ? '' : 's'}`, pill: 'acc', to });
 // Pull the newest image and recreate one container, keeping its configuration. Dockhand's own Update all uses this
 // call: the single-container update endpoint only recreates from the image already on the host unless told to repull.
 async function dockhandUpdate(b, H, env, cid) {

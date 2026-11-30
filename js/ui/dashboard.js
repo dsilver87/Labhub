@@ -52,6 +52,13 @@ export function createDashboard(app) {
   }
   const ctx = () => ({ search, settings: app.state.settings, cache, layout: editing ? draft : stored(), editing, hideLabel: curDash() ? 'Remove from this dashboard' : 'Hide', demo: app.state.settings.demo,
     busy, refresh: insts => Promise.all(insts.filter(i => !busy.has(i.id)).map(i => refresh(i, 'manual'))),
+    // Open the details behind a count row: on this dashboard if the widget is here, else on the Updates dashboard, else the service's own page.
+    goto: (inst, view) => {
+      const wid = view ? `${inst.id}#${view}` : inst.id, el = root.querySelector(`[data-id="${CSS.escape(wid)}"]`), up = (app.state.dashboards || []).find(d => d.preset === 'updates' && !d.hidden);
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (up) { app.scrollTo = wid; app.switchDash(up.id); return; }
+      const u = openUrl(inst); if (u) { if (app.state.settings.openInNewTab) window.open(u, '_blank', 'noopener'); else location.href = u; }
+    },
     setSetting: async (k, v) => { app.state.settings[k] = v; await saveState(app.state); render(); },
     act: async (inst, id, a, confirmText, wid) => {
       if (confirmText && !confirm(confirmText)) return false;
@@ -124,6 +131,7 @@ export function createDashboard(app) {
     if (lk.length && !editing && !dsh) frag.push(h('div', { class: 'tiles' }, lk.map(i => h('a', { class: 'tile', href: openUrl(i) || '#', target: app.state.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, icon(i, app.state.settings.iconStyle, 24), h('span', {}, label(i))))));
     const keep = search.el.contains(document.activeElement) ? document.activeElement : null;
     root.replaceChildren(...frag); sizeGrid(grid, lay); sync(); search.refresh(); keep?.focus();
+    if (app.scrollTo) { const wid = app.scrollTo; app.scrollTo = null; root.querySelector(`[data-id="${CSS.escape(wid)}"]`)?.scrollIntoView({ block: 'start' }); }
   }
   function addTray(lay, d) {
     const pk = presetOf(d)?.key, missing = items().filter(i => !lay.order.includes(i.id) && (!pk || fitsPreset(i, pk))), dz = defaultSizes(app.instances());
