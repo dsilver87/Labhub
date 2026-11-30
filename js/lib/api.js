@@ -46,6 +46,14 @@ async function healthOf(b, H) {
 }
 const issueCount = hl => (hl || []).filter(x => x.type !== 'notice').length;
 const tone = (n, t = 'warn') => (n > 0 ? t : undefined);
+// Container state as a coloured pill: running green, unhealthy/restarting/paused yellow, stopped red.
+export function containerStatus(state, unhealthy) {
+  const s = String(state || '').toLowerCase();
+  if (unhealthy) return { label: 'unhealthy', tone: 'warn' };
+  if (s === 'running') return { label: 'running', tone: 'ok' };
+  if (s === 'restarting' || s === 'paused') return { label: s, tone: 'warn' };
+  return { label: s === 'exited' || s === 'dead' || s === 'created' || !s ? 'stopped' : s, tone: 'bad' };
+}
 const s2 = n => pad(n);
 // DSM's login error codes, in words you can act on.
 const DSM_STATE = { attention: 'Needs attention', degraded: 'Degraded', crashed: 'Crashed', failed: 'Failed', background: 'Checking', repairing: 'Repairing', expanding: 'Expanding' };
@@ -275,17 +283,18 @@ const L = {
     }));
     const sum = k => per.reduce((n, p) => n + p[k], 0);
     const extra = [];
-    if (inst.controls) {
+    {
       const rows = per.flatMap(p => p.cs.map(x => {
         const cid = x.id ?? x.Id, name = x.name || (x.Names?.[0] || '').replace(/^\//, '') || cid, state = p.st(x), bad = /unhealthy/i.test(String(x.health ?? x.healthStatus ?? x.Health ?? x.status ?? '')), upd = p.pend.has(cid) || p.pend.has(name);
-        const actions = state === 'running' ? [{ key: 'restart', label: 'Restart', confirm: `Restart ${name}?` }, { key: 'stop', label: 'Stop', danger: true, confirm: `Stop ${name}?` }] : [{ key: 'start', label: 'Start' }];
-        if (upd) actions.unshift({ key: 'update', label: 'Update', primary: true, confirm: `Pull the new image and recreate ${name}?` });
-        return { id: `${p.env.id}:${cid}`, title: name, sub: [x.image ?? x.Image, upd ? 'update available' : null].filter(Boolean).join(' · '), right: bad ? 'unhealthy' : state, rank: bad ? 0 : upd ? 1 : state !== 'running' ? 2 : 3, actions };
+        const s = containerStatus(state, bad);
+        const actions = !inst.controls ? undefined : state === 'running' ? [{ key: 'restart', label: 'Restart', confirm: `Restart ${name}?` }, { key: 'stop', label: 'Stop', danger: true, confirm: `Stop ${name}?` }] : [{ key: 'start', label: 'Start' }];
+        if (actions && upd) actions.unshift({ key: 'update', label: 'Update', primary: true, confirm: `Pull the new image and recreate ${name}?` });
+        return { id: `${p.env.id}:${cid}`, title: name, sub: [x.image ?? x.Image, upd ? 'update available' : null].filter(Boolean).join(' · '), right: s.label, pill: s.tone, rank: bad ? 0 : upd ? 1 : state !== 'running' ? 2 : 3, ...(actions ? { actions } : {}) };
       })).sort((a, c) => a.rank - c.rank).slice(0, 8);
       if (rows.length) extra.push({ title: 'Containers', rows });
     }
     return { badge: sum('upd') + sum('unhealthy'), stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
-      listTitle: per.length > 1 ? 'Environments' : '', rows: per.length > 1 ? per.map(p => ({ id: p.env.id, title: p.env.name || 'Environment ' + p.env.id, sub: `${p.running} of ${p.total} running`, right: p.upd ? p.upd + ' updates' : '', progress: pct(p.running, p.total) })) : [],
+      listTitle: 'Environments', rows: per.map(p => ({ id: p.env.id, title: p.env.name || 'Environment ' + p.env.id, sub: `${p.running} of ${p.total} running`, right: p.upd ? p.upd + ' updates' : '', progress: pct(p.running, p.total) })),
       extra, controls: inst.controls ? [{ key: 'check-updates', label: 'Check for updates' }] : undefined };
   },
   async kavita(inst) {

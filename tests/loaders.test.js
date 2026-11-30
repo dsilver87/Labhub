@@ -140,7 +140,7 @@ describe('dockhand', () => {
   });
   it('single environment, no token, no header', async () => {
     const { d, f } = await run('dockhand', { 'env=7': u => u.includes('pending') ? [] : [{ state: 'running' }] }, { key: '', env: '7' });
-    expect(f.mock.calls[0][1].headers.Authorization).toBeUndefined(); expect(d.stats[0].v).toBe('1/1'); expect(d.rows).toEqual([]);
+    expect(f.mock.calls[0][1].headers.Authorization).toBeUndefined(); expect(d.stats[0].v).toBe('1/1'); expect(d.rows.map(r => r.title)).toEqual(['Environment 7']); expect(d.rows[0].sub).toBe('1 of 1 running');
   });
   it('401 is an auth error', async () => { vi.stubGlobal('fetch', async () => json({}, 401)); await expect(loadInstance(newInstance('dockhand', { url: 'http://d', env: '1' }))).rejects.toMatchObject({ kind: 'auth' }); });
 });
@@ -191,9 +191,15 @@ describe('controls', () => {
   it('dockhand container actions and update list', async () => {
     const { d } = await run('dockhand', { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => u.includes('pending') ? [{ id: 'c2' }] : [{ id: 'c1', name: 'web', state: 'running' }, { id: 'c2', name: 'db', state: 'running', image: 'pg:16' }, { id: 'c3', name: 'old', state: 'exited' }] }, { controls: true });
     const rows = d.extra[0].rows; expect(rows.map(r => r.title)).toEqual(['db', 'old', 'web']); expect(rows[0].actions.map(a => a.key)).toEqual(['update', 'restart', 'stop']); expect(rows[1].actions.map(a => a.key)).toEqual(['start']);
+    expect(rows.map(r => [r.right, r.pill])).toEqual([['running', 'ok'], ['stopped', 'bad'], ['running', 'ok']]);
     const f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f);
     await act(on('dockhand'), '1:c2', 'update'); await act(on('dockhand', { env: '1' }), null, 'check-updates');
     expect(calls(f)).toEqual(['POST http://h:1/api/containers/c2/update?env=1', 'POST http://h:1/api/containers/check-updates?env=1']); expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer K');
+  });
+  it('dockhand lists containers read-only without Controls, with status pills', async () => {
+    const { d } = await run('dockhand', { '/api/environments': [{ id: 1, name: 'local' }], 'env=1': u => u.includes('pending') ? [] : [{ id: 'a', name: 'a', state: 'running', health: 'unhealthy' }, { id: 'b', name: 'b', state: 'paused' }, { id: 'c', name: 'c', state: 'exited' }, { id: 'd', name: 'd', state: 'running' }] }, {});
+    const rows = d.extra[0].rows; expect(rows.map(r => [r.title, r.right, r.pill])).toEqual([['a', 'unhealthy', 'warn'], ['b', 'paused', 'warn'], ['c', 'stopped', 'bad'], ['d', 'running', 'ok']]);
+    expect(rows.every(r => !r.actions)).toBe(true); expect(d.controls).toBeUndefined();
   });
   it('tautulli terminate and prowlarr testall report', async () => {
     let f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f); await act(on('tautulli'), 'sid1', 'terminate'); expect(f.mock.calls[0][0]).toContain('cmd=terminate_session&session_id=sid1');
