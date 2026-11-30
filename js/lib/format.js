@@ -43,7 +43,8 @@ export function ago(ts, now = Date.now()) {
   if (s < 10) return 'just now';
   if (s < 60) return s + 's ago';
   if (s < 3600) return Math.round(s / 60) + 'm ago';
-  return Math.round(s / 3600) + 'h ago';
+  if (s < 86400) return Math.round(s / 3600) + 'h ago';
+  return Math.round(s / 86400) + 'd ago';
 }
 export const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
 export const b64 = s => btoa(unescape(encodeURIComponent(s)));

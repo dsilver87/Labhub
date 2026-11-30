@@ -1,4 +1,4 @@
-import { relDay, pad, dateISO, rate, bytes, bytes2, mbpsText, eta, pct, b64 } from './format.js';
+import { ago, relDay, pad, dateISO, rate, bytes, bytes2, mbpsText, eta, pct, b64 } from './format.js';
 import { SERVICES, hasWidget } from './services.js';
 import { demoData } from './demo.js';
 import { shapeOf, cleanPath } from './diag.js';
@@ -218,10 +218,9 @@ const L = {
     const d = await req(`${base(inst)}/api/v2/tailnet/-/devices?fields=default`, { headers: { Authorization: 'Bearer ' + inst.key, Accept: 'application/json' }, timeout: 12000 });
     const D = Array.isArray(d.devices) ? d.devices : [], now = Date.now();
     const online = x => (typeof x.connectedToControl === 'boolean' ? x.connectedToControl : x.lastSeen ? now - Date.parse(x.lastSeen) < 5 * 60000 : false);
-    const ago = t => { const mi = Math.max(0, Math.round((now - Date.parse(t)) / 60000)); return mi < 60 ? mi + ' min ago' : mi < 1440 ? Math.round(mi / 60) + ' h ago' : Math.round(mi / 1440) + ' d ago'; };
     const expiry = x => (x.expires && !x.keyExpiryDisabled ? Date.parse(x.expires) : NaN), soon = D.filter(x => expiry(x) - now < 14 * 86400000 && expiry(x) > now), gone = D.filter(x => expiry(x) <= now), upd = D.filter(x => x.updateAvailable).length;
     const nm = x => x.hostname || (x.name || '').split('.')[0] || 'Device', on = D.filter(online);
-    const rows = [...D.filter(x => !online(x)), ...on].slice(0, 12).map(x => ({ id: x.id || x.name, title: nm(x), sub: [x.os, (x.addresses || [])[0]].filter(Boolean).join(' · '), right: online(x) ? 'online' : x.lastSeen ? ago(x.lastSeen) : 'offline' }));
+    const rows = [...D.filter(x => !online(x)), ...on].slice(0, 12).map(x => ({ id: x.id || x.name, title: nm(x), sub: [x.os, (x.addresses || [])[0]].filter(Boolean).join(' · '), right: online(x) ? 'online' : x.lastSeen ? ago(Date.parse(x.lastSeen), now) : 'offline' }));
     return { badge: gone.length, listTitle: 'Devices', rows, health: [...gone.map(x => ({ source: 'keys', type: 'error', message: `${nm(x)} has an expired key` })), ...soon.map(x => ({ source: 'keys', type: 'warning', message: `${nm(x)}'s key expires soon` }))],
       stats: [{ k: 'Online', v: `${on.length}/${D.length}` }, ...(upd ? [{ k: 'Updates', v: upd, tone: 'warn' }] : []), ...(soon.length || gone.length ? [{ k: 'Keys', v: gone.length + soon.length, tone: gone.length ? 'bad' : 'warn' }] : [])] };
   },
@@ -422,7 +421,6 @@ const L = {
     const live = k => { const v = num(wan?.[k] ?? www?.[k]); return v === null ? null : (v * 8) / 1e6; };
     const hasNet = !!(www || wan), speed = num(down) > 0;
     const rxl = live('rx_bytes-r'), txl = live('tx_bytes-r');
-    const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
     // One Internet widget: live Mbps in the tiles when the gateway reports them (else the last speed test), the last speed test underneath.
     const hasLive = rxl !== null || txl !== null, lat = [pick('latency'), ping].map(num).find(v => v > 0) ?? null;
     const tileDown = hasLive ? { k: 'Down now', v: mbpsText(rxl) } : { k: speed ? 'Down Mbps' : 'Down now', v: speed ? mbps(num(down)) : '–' };

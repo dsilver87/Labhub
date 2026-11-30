@@ -1,16 +1,16 @@
-import { loadState, getCache, setCache } from './lib/store.js';
+import { loadState, getCache, putCache } from './lib/store.js';
 import { loadInstance, hasWidget } from './lib/api.js';
 import { appIconPath } from './lib/appicon.js';
 const api = typeof browser !== 'undefined' ? browser : chrome;
 async function poll() {
   const st = await loadState();
-  const cache = await getCache(); let total = 0;
+  let total = 0;
   for (const inst of st.instances) {
     if (!inst.badge || !hasWidget(inst)) continue;
-    try { const d = await loadInstance(inst, { demo: st.settings.demo }); cache[inst.id] = { ts: Date.now(), data: d }; total += d?.badge || 0; }
-    catch (e) { cache[inst.id] = { ts: Date.now(), error: e.message, kind: e.kind }; }
+    const prev = (await getCache())[inst.id] || {};
+    try { const d = await loadInstance(inst, { demo: st.settings.demo }); await putCache(inst.id, { ts: Date.now(), data: d }); total += d?.badge || 0; }
+    catch (e) { await putCache(inst.id, { ...prev, error: e.message, kind: e.kind, ts: prev.ts }); total += prev.data?.badge || 0; }
   }
-  await setCache(cache);
   const act = api.action || api.browserAction;
   act.setBadgeText({ text: total > 0 ? String(total > 99 ? '99+' : total) : '' });
   act.setBadgeBackgroundColor({ color: '#0891b2' });

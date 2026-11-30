@@ -122,5 +122,4 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); jump?.toggle(); }
   else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/input|textarea|select/i.test(document.activeElement?.tagName)) { e.preventDefault(); jump?.open(); }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && cur?.refreshAll) cur.refreshAll(); });
 (async () => { app.state = await loadState(); { const o = startDash(app.state); if (o) app.state.settings.lastDash = o; } setAppIcon(app.state.settings); build(); refreshAppIcons(); installA11y(); })();

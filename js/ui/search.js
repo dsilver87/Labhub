@@ -12,7 +12,6 @@ export const searchEnv = app => ({ instances: () => app.instances(), settings: (
   view: () => normView(app.state.settings.searchView), setView: async v => { app.state.settings.searchView = normView(v); await saveState(app.state); },
   setVia: async v => { app.state.settings.searchVia = v; await saveState(app.state); } });
 const searchable = i => isArr(i) || i.type === 'seerr' || i.type === 'prowlarr';
-export const canSearch = instances => instances.some(searchable);
 const DEMO_REL = [['Dune.Part.Two.2024.2160p.WEB-DL', 'NZBgeek', 'usenet', 18.4e9, '2d', null], ['Dune.Part.Two.2024.1080p.BluRay.x265', 'Torrent indexer', 'torrent', 6.2e9, '9d', 412]];
 const DEMO = [['Dune: Part Two', 2024, 'movie', 'Available'], ['Dune: Prophecy', 2024, 'tv', ''], ['Dune', 2021, 'movie', '']];
 

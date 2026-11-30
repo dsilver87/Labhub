@@ -29,7 +29,6 @@ export function fromLookup(inst, o) {
 // How results are shown: filter by type, hide what you already have, and order them. Pure, and stable for ties.
 export const SORTS = [['relevance', 'Relevance'], ['newest', 'Newest'], ['oldest', 'Oldest'], ['name', 'Name A–Z'], ['rating', 'Rating']];
 export const KINDS = [['', 'All'], ['tv', 'TV'], ['movie', 'Films']];
-export const DEFAULT_VIEW = { kind: '', sort: 'relevance', hideLib: false };
 export const normView = v => ({ kind: KINDS.some(k => k[0] === v?.kind) ? v.kind : '', sort: SORTS.some(s => s[0] === v?.sort) ? v.sort : 'relevance', hideLib: v?.hideLib === true });
 export function arrange(list, view) {
   const v = normView(view), have = r => r.inLibrary || r.status === 'Available';

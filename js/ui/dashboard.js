@@ -3,7 +3,7 @@ import { h, svg, icon } from './dom.js';
 import { hasWidget, label, openUrl } from '../lib/services.js';
 import * as L from '../lib/layout.js';
 import { loadInstance, ping, hasAccess } from '../lib/api.js';
-import { getCache, setCache, saveState, uid, MAX_DASHBOARDS, reconcile } from '../lib/store.js';
+import { getCache, putCache, saveState, uid, MAX_DASHBOARDS, reconcile } from '../lib/store.js';
 import { widgetEl, combinedEl, linkEl, searchEl, updatesEl } from './widgets.js';
 import { createSearch, searchEnv } from './search.js';
 import { presetOf, resetPreset, fitsPreset } from '../lib/presets.js';
@@ -39,7 +39,7 @@ export function createDashboard(app) {
       app.status[inst.id] = 'ok'; app.cacheBadge[inst.id] = data?.badge || 0;
     } catch (e) { cache[inst.id] = { ...prev, error: e.message, kind: e.kind, ts: prev.ts }; app.status[inst.id] = 'bad'; }
     busy.delete(inst.id);
-    app.emitStatus(); render(); setCache(Object.fromEntries(Object.entries(cache).map(([k, v]) => [k, { ts: v.ts, data: v.data, error: v.error, kind: v.kind }])));
+    app.emitStatus(); render(); putCache(inst.id, { ts: cache[inst.id].ts, data: cache[inst.id].data, error: cache[inst.id].error, kind: cache[inst.id].kind });
   }
   async function refreshAll() { await Promise.all(eligible().map(i => refresh(i, true))); }
   async function pingLinks() {

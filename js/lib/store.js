@@ -114,3 +114,5 @@ export async function saveState(st) {
 }
 export const getCache = async () => (await storage.get('cache')) || {};
 export const setCache = c => storage.set('cache', c);
+// Writes one service's entry, re-reading the cache first so the dashboard and the toolbar-badge poll cannot overwrite each other's results.
+export async function putCache(id, entry) { const c = await getCache(); c[id] = entry; await setCache(c); }

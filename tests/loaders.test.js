@@ -60,7 +60,7 @@ describe('tailscale', () => {
   it('maps devices, updates and key expiry', async () => {
     const soon = new Date(Date.now() + 5 * 86400000).toISOString(), old = new Date(Date.now() - 3 * 3600000).toISOString();
     const { d, f } = await run('tailscale', { '/devices': { devices: [{ id: '1', hostname: 'nas', os: 'linux', addresses: ['100.1.1.1'], connectedToControl: true, updateAvailable: true, expires: soon }, { id: '2', hostname: 'phone', os: 'iOS', connectedToControl: false, lastSeen: old }] } }, { url: 'https://api.tailscale.com' });
-    expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer K'); expect(d.rows[0]).toMatchObject({ title: 'phone', right: '3 h ago' }); expect(d.stats.map(s => s.v)).toEqual(['1/2', 1, 1]); expect(d.health[0]).toMatchObject({ source: 'keys', type: 'warning' });
+    expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer K'); expect(d.rows[0]).toMatchObject({ title: 'phone', right: '3h ago' }); expect(d.stats.map(s => s.v)).toEqual(['1/2', 1, 1]); expect(d.health[0]).toMatchObject({ source: 'keys', type: 'warning' });
   });
 });
 describe('immich', () => {
@@ -89,7 +89,7 @@ describe('unifi', () => {
     expect(f.mock.calls[0][1].headers['X-API-KEY']).toBe('K');
     expect(d.badge).toBe(1); expect(d.stats[0]).toMatchObject({ k: 'Devices', v: '1/2' });
     expect(d.rows[0].title).toBe('AP'); expect(d.clientStats.map(x => x.v)).toEqual([3, 1, 1]);
-    expect(d.internet.stats.map(x => x.v)).toEqual(['Online', '912', '41', '9 ms']); expect(d.internet.foot).toContain('2 h ago'); expect(d.internet.speed).toBe(true);
+    expect(d.internet.stats.map(x => x.v)).toEqual(['Online', '912', '41', '9 ms']); expect(d.internet.foot).toContain('2h ago'); expect(d.internet.speed).toBe(true);
     expect(d.health.map(h => h.source)).toEqual(['devices']);
     expect(d.appUpdates).toEqual([expect.objectContaining({ title: 'GW', sub: 'UCG · firmware', right: 'update' })]);
     expect(d.firmwareRows.map(r => [r.title, r.right, r.pill])).toEqual([['GW', 'update', 'warn'], ['AP', 'offline', 'bad']]);
@@ -107,14 +107,14 @@ describe('unifi', () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] },
       '/stat/health': { data: [{ subsystem: 'wan', status: 'ok', isp_name: 'ISP' }, { subsystem: 'www', status: 'ok', xput_down: 0, xput_up: 0, speedtest_ping: 0, latency: 9 }] },
       '/stat/device': { data: [{ type: 'ugw', 'speedtest-status': { xput_download: 487.2, xput_upload: 38.9, latency: 11, rundate: run0 } }] } });
-    expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down Mbps', '487'], ['Up Mbps', '39'], ['Ping', '9 ms']]); expect(d.internet.speed).toBe(true); expect(d.internet.foot).toBe('ISP\nSpeed test 487 ↓ 39 ↑ Mbps · 3 min ago');
+    expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down Mbps', '487'], ['Up Mbps', '39'], ['Ping', '9 ms']]); expect(d.internet.speed).toBe(true); expect(d.internet.foot).toBe('ISP\nSpeed test 487 ↓ 39 ↑ Mbps · 3m ago');
     expect(d.internet.src).toMatch(/health 0\/0.*device 487.2\/38.9/);
   });
   it('Internet shows live Mbps in the tiles and the last speed test underneath', async () => {
     const { d } = await run('unifi', { '/integration/v1/sites?': site, '/devices': { data: [] }, '/clients': { data: [] },
       '/stat/health': { data: [{ subsystem: 'wan', status: 'ok', isp_name: 'ISP', wan_ip: '1.2.3.4', 'rx_bytes-r': 2500000, 'tx_bytes-r': 125000 }, { subsystem: 'www', status: 'ok', xput_down: 900, xput_up: 100, speedtest_ping: 8, latency: 3, speedtest_lastrun: Math.floor(Date.now() / 1000) - 300 }] } });
     expect(d.internet.stats.map(x => [x.k, x.v])).toEqual([['Status', 'Online'], ['Down now', '20 Mbps'], ['Up now', '1.0 Mbps'], ['Ping', '3 ms']]);
-    expect(d.internet.foot).toBe('ISP · 1.2.3.4\nSpeed test 900 ↓ 100 ↑ Mbps · 5 min ago'); expect(d.internet.speed).toBe(true); expect(d.internet.src).toMatch(/live 20 Mbps \/ 1\.0 Mbps/);
+    expect(d.internet.foot).toBe('ISP · 1.2.3.4\nSpeed test 900 ↓ 100 ↑ Mbps · 5m ago'); expect(d.internet.speed).toBe(true); expect(d.internet.src).toMatch(/live 20 Mbps \/ 1\.0 Mbps/);
   });
   it('the Network widget replaces the UniFi Stats slot', async () => {
     const { VIEWS, viewData } = await import('../js/lib/views.js'), inst = { type: 'unifi' };
