@@ -44,6 +44,10 @@ a.btn:hover{background:var(--hover);text-decoration:none}a.btn.sm{height:var(--b
 .toolbar .grow{flex:1}
 .scroll{overflow:auto;flex:1;padding:20px}
 .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;align-items:stretch}
+.grid.stack{row-gap:0;grid-auto-rows:8px;align-items:start}.grid.stack>*{margin-bottom:16px}
+.grid>.w{min-height:var(--wmin,0)}.grid.capped>.w{max-height:var(--wmax);overflow:auto}
+.grid.capped>.w header{position:sticky;top:-16px;z-index:2;background:var(--surface);margin:-16px -16px 0;padding:16px 16px 6px}
+.grid.capped>.w.scrolls::after{content:'';position:sticky;bottom:-16px;flex:none;height:28px;margin:-40px -16px -16px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
 .w{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .w.S{grid-column:span 4}.w.M{grid-column:span 6}.w.L{grid-column:span 12}
 @media (max-width:1100px){.w.S,.w.M{grid-column:span 6}}@media (max-width:760px){.w.S,.w.M,.w.L{grid-column:span 12}.shell,.shell.collapsed{grid-template-columns:64px 1fr}}

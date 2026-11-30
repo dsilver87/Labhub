@@ -7,6 +7,7 @@ import { getCache, setCache, saveState, uid, MAX_DASHBOARDS, reconcile } from '.
 import { widgetEl, combinedEl, linkEl, searchEl } from './widgets.js';
 import { createSearch, searchEnv } from './search.js';
 import { presetOf, resetPreset } from '../lib/presets.js';
+import { heightCfg, rowSpan } from '../lib/heights.js';
 import { ago } from '../lib/format.js';
 import { isStale } from '../lib/diag.js';
 import { widgetItems, defaultSizes, needsData, itemTitle, allLayout, dashLayout, allShown, fallbackDash } from '../lib/views.js';
@@ -89,6 +90,17 @@ export function createDashboard(app) {
     grid.addEventListener('drop', e => { if (!dragId) return; e.preventDefault(); const t = e.target.closest('.w'); if (t && t.dataset.id !== dragId) { draft = L.move(draft, dragId, t.dataset.id); } dragId = null; render(); });
     grid.addEventListener('dragend', () => { dragId = null; grid.querySelectorAll('.dragging,.over').forEach(x => x.classList.remove('dragging', 'over')); });
   }
+  let ro = null;
+  // Applies the Widget height settings. Stack: each widget takes as many small grid rows as it is tall.
+  function sizeGrid(grid) {
+    ro?.disconnect(); ro = null;
+    const cfg = heightCfg(app.state.settings), stack = cfg.mode === 'stack';
+    grid.classList.add(cfg.mode);
+    if (!editing) { if (cfg.min) grid.style.setProperty('--wmin', cfg.min + 'px'); if (cfg.max) { grid.style.setProperty('--wmax', cfg.max + 'px'); grid.classList.add('capped'); } }
+    const fit = el => { if (stack) el.style.gridRowEnd = 'span ' + rowSpan(el.offsetHeight); el.classList.toggle('scrolls', grid.classList.contains('capped') && el.scrollHeight > el.clientHeight + 1); };
+    for (const el of grid.children) fit(el);
+    if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(es => es.forEach(e => fit(e.target))); for (const el of grid.children) ro.observe(el); }
+  }
   function render() {
     const lay = editing ? draft : norm(stored());
     const frag = [];
@@ -106,7 +118,7 @@ export function createDashboard(app) {
     const lk = links();
     if (lk.length && !editing && !dsh) frag.push(h('div', { class: 'tiles' }, lk.map(i => h('a', { class: 'tile', href: openUrl(i) || '#', target: app.state.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, icon(i, app.state.settings.iconStyle, 24), h('span', {}, label(i))))));
     const keep = search.el.contains(document.activeElement) ? document.activeElement : null;
-    root.replaceChildren(...frag); sync(); search.refresh(); keep?.focus();
+    root.replaceChildren(...frag); sizeGrid(grid); sync(); search.refresh(); keep?.focus();
   }
   function addTray(lay, d) {
     const missing = items().filter(i => !lay.order.includes(i.id)), dz = defaultSizes(app.instances());
@@ -131,7 +143,7 @@ export function createDashboard(app) {
       document.addEventListener('visibilitychange', visH);
       cache = await getCache(); if (app.state.settings.demo) cache = {}; render(); if (app.pendingEdit) { const d = allDashes().find(x => x.id === app.pendingEdit); app.pendingEdit = null; if (d) { editing = true; draft = norm(d.layout); render(); } } schedule(); await refreshAll(); pingLinks();
     },
-    unmount() { timers.forEach(clearInterval); if (keyh) window.removeEventListener('keydown', keyh); if (visH) document.removeEventListener('visibilitychange', visH); },
+    unmount() { ro?.disconnect(); timers.forEach(clearInterval); if (keyh) window.removeEventListener('keydown', keyh); if (visH) document.removeEventListener('visibilitychange', visH); },
     refreshAll, switchTo
   };
 }

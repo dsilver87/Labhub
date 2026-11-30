@@ -8,6 +8,7 @@ import { LIB_ICONS, iconSrc } from '../lib/icons.js';
 import { groupedLists } from './groups.js';
 import { PRESETS, GROUPS, autoGroup, groupOf, setPreset, isPresetShown } from '../lib/presets.js';
 import { allShown, dashboardList } from '../lib/views.js';
+import { MODES, MIN_PRESETS, MAX_PRESETS, MIN_PX, MAX_PX } from '../lib/heights.js';
 import { applyTheme } from '../lib/theme.js';
 import { APP_ICONS, appIconKey, setAppIcon, refreshAppIcons } from '../lib/appicon.js';
 
@@ -127,6 +128,27 @@ export function instancePage(app, id) {
   return wrap;
 }
 
+function heightCard(app) {
+  const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
+  const limit = (key, presets, label, aria) => {
+    const cur = Number(s[key]) || 0, custom = !presets.some(p => p[0] === cur);
+    const num = h('input', { class: 'field', type: 'number', min: MIN_PX, max: MAX_PX, step: 10, 'aria-label': aria + ' in pixels', placeholder: 'px', value: custom ? cur : '', style: { width: '110px', display: custom ? '' : 'none' },
+      onchange: async e => { const n = Math.round(+e.target.value); s[key] = n >= MIN_PX ? Math.min(MAX_PX, n) : 0; e.target.value = s[key] || ''; await save(); } });
+    const sel = h('select', { class: 'field', 'aria-label': aria, style: { width: 'auto', minWidth: '170px' }, onchange: async e => {
+      if (e.target.value === 'custom') { num.style.display = ''; num.focus(); return; }
+      num.style.display = 'none'; num.value = ''; s[key] = +e.target.value; await save(); } },
+      [...presets, ['custom', 'Custom…']].map(([v, t]) => h('option', { value: v, selected: (custom ? 'custom' : cur) == v ? true : null }, t)));
+    return row(label, h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, sel, num, custom ? h('span', { class: 'sm muted' }, 'px') : null), null);
+  };
+  return h('div', { class: 'card' }, h('h3', {}, 'Widget height'), h('div', { class: 'sm muted', style: { margin: 0 } }, 'How widgets line up on a dashboard. Width is still S, M or L in Edit layout. Limits are ignored while you edit a layout.'),
+    h('div', { class: 'lt' }, 'Layout'),
+    h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Layout' }, MODES.map(([v, t, d]) =>
+      h('div', { class: 'opt' + ((s.heightMode === 'stretch' ? 'stretch' : 'stack') === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': (s.heightMode === 'stretch' ? 'stretch' : 'stack') === v, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },
+        onclick: async () => { s.heightMode = v; await save(); app.go('#/settings'); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))),
+    h('div', { class: 'form' }, ...limit('minH', MIN_PRESETS, 'Minimum height', 'Minimum height'), ...limit('maxH', MAX_PRESETS, 'Maximum height', 'Maximum height')),
+    h('div', { class: 'sm muted', style: { margin: 0 } }, 'Short widgets grow to the minimum. Taller ones stop at the maximum and scroll inside. If they clash, the maximum wins. Set both to the same value for fixed-height widgets.'));
+}
+
 export function generalPage(app, servicesCard) {
   const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
   const styles = [['logo', 'Logo · original colours'], ['logo-cyan', 'Logo · cyan'], ['mono', 'Monogram · brand colours'], ['mono-cyan', 'Monogram · cyan']];
@@ -139,6 +161,7 @@ export function generalPage(app, servicesCard) {
       h('div', {}, h('div', { class: 'sm muted', style: { marginBottom: '6px' } }, 'Extension icon'),
         h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Extension icon' }, APP_ICONS.map(({ key, name }) => h('div', { class: 'opt' + (appIconKey(s) === key ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': appIconKey(s) === key, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },
           onclick: async () => { s.appIcon = key; setAppIcon(s); refreshAppIcons(); await save(); app.go('#/settings'); } }, h('img', { src: `icons/app/${key}-48.png`, width: 32, height: 32, alt: '' }), h('span', {}, name)))))),
+    heightCard(app),
     h('div', { class: 'card' }, h('h3', {}, 'Behaviour'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.openInNewTab ? true : null, onchange: async e => { s.openInNewTab = e.target.checked; await save(); } }), 'Open service links in a new tab'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.demo ? true : null, onchange: async e => { s.demo = e.target.checked; await save(); app.go('#/'); } }), 'Demo mode (show sample data instead of calling your servers)')),
