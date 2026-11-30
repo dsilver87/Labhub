@@ -386,3 +386,10 @@ describe('search results view', () => {
     expect(normView({ kind: 'x', sort: 'zzz', hideLib: 'yes' })).toEqual({ kind: '', sort: 'relevance', hideLib: false }); expect(normView(null).sort).toBe('relevance');
   });
 });
+
+describe('unifi defaults', () => {
+  it('new UniFi services use https, others http', async () => {
+    const { newInstance } = await import('../js/lib/store.js');
+    expect(newInstance('unifi').scheme).toBe('https'); expect(newInstance('sonarr').scheme).toBe('http');
+  });
+});

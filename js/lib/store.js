@@ -18,7 +18,7 @@ export const storage = {
 export const DEFAULT_SETTINGS = { theme: 'system', iconStyle: 'logo', replaceNewTab: true, openInNewTab: true, searchView: { kind: '', sort: 'relevance', hideLib: false }, demo: false, lastSeenVersion: '', sidebarCollapsed: false, lastDash: 'all', hideAll: false, openOn: 'last', upcomingMode: 'list', sideFold: {}, groupServices: false, serviceOrder: 'alpha', customOrderSet: false, appIcon: 'rack-navy', hosts: [], hostsMigrated: false, searchVia: 'arr', addDefaults: {} };
 export const uid = () => 'i' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 export function newInstance(type, over = {}) {
-  return { id: uid(), type, name: '', url: SERVICES[type]?.defaultUrl || '', extUrl: '', key: '', user: '', pass: '', entities: '', env: '', controls: false, updates: ['dsm', 'packages'], views: [], widget: true, popup: true, refresh: 60, badge: false, posters: true, icon: '', hostId: '', scheme: 'http', port: '', path: '', ...over };
+  return { id: uid(), type, name: '', url: SERVICES[type]?.defaultUrl || '', extUrl: '', key: '', user: '', pass: '', entities: '', env: '', controls: false, updates: ['dsm', 'packages'], views: [], widget: true, popup: true, refresh: 60, badge: false, posters: true, icon: '', hostId: '', scheme: SERVICES[type]?.https ? 'https' : 'http', port: '', path: '', ...over };
 }
 export function sanitiseInstance(x) {
   const s = (v, n = 500) => (typeof v === 'string' ? v.slice(0, n) : '');
