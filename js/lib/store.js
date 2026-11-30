@@ -18,13 +18,13 @@ export const storage = {
 export const DEFAULT_SETTINGS = { theme: 'system', iconStyle: 'logo', replaceNewTab: true, openInNewTab: true, searchView: { kind: '', sort: 'relevance', hideLib: false }, demo: false, lastSeenVersion: '', sidebarCollapsed: false, lastDash: 'all', hideAll: false, openOn: 'last', upcomingMode: 'list', sideFold: {}, groupServices: false, serviceOrder: 'alpha', customOrderSet: false, appIcon: 'rack-navy', hosts: [], hostsMigrated: false, searchVia: 'arr', addDefaults: {} };
 export const uid = () => 'i' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 export function newInstance(type, over = {}) {
-  return { id: uid(), type, name: '', url: SERVICES[type]?.defaultUrl || '', extUrl: '', key: '', user: '', pass: '', entities: '', env: '', controls: false, views: [], widget: true, popup: true, refresh: 60, badge: false, posters: true, icon: '', hostId: '', scheme: 'http', port: '', path: '', ...over };
+  return { id: uid(), type, name: '', url: SERVICES[type]?.defaultUrl || '', extUrl: '', key: '', user: '', pass: '', entities: '', env: '', controls: false, updates: ['dsm', 'packages'], views: [], widget: true, popup: true, refresh: 60, badge: false, posters: true, icon: '', hostId: '', scheme: 'http', port: '', path: '', ...over };
 }
 export function sanitiseInstance(x) {
   const s = (v, n = 500) => (typeof v === 'string' ? v.slice(0, n) : '');
   const url = v => { v = s(v).trim(); return /^https?:\/\//i.test(v) ? v : (v ? 'http://' + v : ''); };
   return { id: s(x.id, 40) || uid(), type: s(x.type, 30), name: s(x.name, 80), url: url(x.url), extUrl: url(x.extUrl), key: s(x.key), user: s(x.user), pass: s(x.pass), entities: s(x.entities, 2000), env: s(x.env, 10).replace(/\D/g, ''),
-    controls: !!x.controls, popup: x.popup !== false, views: Array.isArray(x.views) ? x.views.filter(k => viewKeys(s(x.type, 30)).includes(k)) : [], widget: x.widget !== false, refresh: Math.min(3600, Math.max(15, Number(x.refresh) || 60)), badge: !!x.badge, posters: x.posters !== false, group: ['media', 'infra', 'other'].includes(x.group) ? x.group : 'other', icon: validIcon(x.icon) ? x.icon : '', hostId: s(x.hostId, 40), scheme: x.scheme === 'https' ? 'https' : 'http', port: s(x.port, 5).replace(/\D/g, ''), path: cleanPath(x.path) };
+    controls: !!x.controls, updates: Array.isArray(x.updates) ? ['dsm', 'packages'].filter(k => x.updates.includes(k)) : ['dsm', 'packages'], popup: x.popup !== false, views: Array.isArray(x.views) ? x.views.filter(k => viewKeys(s(x.type, 30)).includes(k)) : [], widget: x.widget !== false, refresh: Math.min(3600, Math.max(15, Number(x.refresh) || 60)), badge: !!x.badge, posters: x.posters !== false, group: ['media', 'infra', 'other'].includes(x.group) ? x.group : 'other', icon: validIcon(x.icon) ? x.icon : '', hostId: s(x.hostId, 40), scheme: x.scheme === 'https' ? 'https' : 'http', port: s(x.port, 5).replace(/\D/g, ''), path: cleanPath(x.path) };
 }
 export const MAX_DASHBOARDS = 12;
 // Custom dashboards: [{id, name, layout:{order,hidden,sizes}}]. "All" is built in and keeps the main layout.

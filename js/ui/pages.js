@@ -35,7 +35,7 @@ export function guidePage(anchor) {
     h('h3', {}, 'Where to find keys'),
     h('ul', {}, Object.entries(SERVICES).filter(([, s]) => s.hint).map(([k, s]) => h('li', { id: 'guide-' + k }, rich(`**${s.name}:** ${s.hint}`)))),
     h('h3', {}, 'Synology'),
-    p('Create a dedicated DSM user with 2-step verification off and use it here. DSM only allows system and storage info for administrators-group users on most versions, so give it the least access that still works and a unique password. The widget logs in on each refresh and logs out again.'),
+    p('Create a dedicated DSM user with 2-step verification off and use it here. DSM only allows system and storage info for administrators-group users on most versions, so give it the least access that still works and a unique password. The widget logs in on each refresh and logs out again. It can also show when a DSM update or a package update is available; choose which in the service\'s settings. Both need an administrators-group user, and are checked at most once an hour.'),
     h('h3', {}, 'Dockhand'),
     p('Create an API token in Dockhand (1.0.26 or newer) and paste it as the token. With no environment ID the widget adds up every Docker environment on that Dockhand host. Add one instance per host.'),
     h('h3', {}, 'UniFi'),

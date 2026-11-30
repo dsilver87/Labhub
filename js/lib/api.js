@@ -49,6 +49,20 @@ const tone = (n, t = 'warn') => (n > 0 ? t : undefined);
 const s2 = n => pad(n);
 // DSM's login error codes, in words you can act on.
 const DSM_STATE = { attention: 'Needs attention', degraded: 'Degraded', crashed: 'Crashed', failed: 'Failed', background: 'Checking', repairing: 'Repairing', expanding: 'Expanding' };
+
+// DSM updates. The check asks Synology's servers, so it is slow: keep each answer for an hour.
+const DSM_UPD = new Map();
+export const cmpVer = (a, b) => { const A = String(a || '').match(/\d+/g) || [], B = String(b || '').match(/\d+/g) || []; for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (+A[i] || 0) - (+B[i] || 0); if (d) return d < 0 ? -1 : 1; } return 0; };
+async function dsmCached(key, fn) { const h = DSM_UPD.get(key); if (h && Date.now() - h.t < 3600000) return h.v; let v = null; try { v = await fn(); } catch { v = null; } DSM_UPD.set(key, { t: Date.now(), v }); return v; }
+async function dsmUpdate(call) {
+  const d = await call('SYNO.Core.Upgrade', 'check').catch(() => call('SYNO.Core.Upgrade.Server', 'check')), u = d?.update || d || {};
+  return { available: u.available === true || u.available === 'true', version: String(u.version || '').trim() };
+}
+async function dsmPackages(call) {
+  const [have, srv] = await Promise.all([call('SYNO.Core.Package', 'list', 1, { additional: '["status"]' }), call('SYNO.Core.Package.Server', 'list', 2, { blforcereload: 'false', blloadothers: 'false' })]);
+  const mine = new Map((have?.packages || []).map(p => [p.id, p]));
+  return (srv?.packages || []).filter(p => mine.has(p.id) && p.version && cmpVer(p.version, mine.get(p.id).version) > 0).map(p => ({ id: p.id, name: mine.get(p.id).dname || p.dname || p.name || p.id, from: mine.get(p.id).version, to: p.version }));
+}
 const DSM_LOGIN = {
   400: 'Authentication failed (bad username or password)',
   401: 'This DSM account is disabled. Enable it in Control Panel → User & Group',
@@ -304,7 +318,7 @@ const L = {
     const b = base(inst), form = o => ({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o).toString() });
     const a = await req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'login', account: inst.user, passwd: inst.pass, session: 'Core', format: 'sid' }));
     if (!a.success) { const c = a.error?.code; throw new ApiError('auth', DSM_LOGIN[c] || 'Login failed (DSM error ' + c + ')'); }
-    const sid = a.data.sid, call = (api, method, v = 1) => req(`${b}/webapi/entry.cgi`, form({ api, version: v, method, _sid: sid })).then(r => { if (!r.success) throw new ApiError('http', `${api} error ${r.error?.code}`); return r.data; });
+    const sid = a.data.sid, call = (api, method, v = 1, extra = {}) => req(`${b}/webapi/entry.cgi`, form({ api, version: v, method, ...extra, _sid: sid })).then(r => { if (!r.success) throw new ApiError('http', `${api} error ${r.error?.code}`); return r.data; });
     try {
       const [sys, util, sto] = await Promise.allSettled([call('SYNO.Core.System', 'info'), call('SYNO.Core.System.Utilization', 'get'), call('SYNO.Storage.CGI.Storage', 'load_info')]);
       if (sys.status === 'rejected' && util.status === 'rejected' && sto.status === 'rejected') throw new ApiError('auth', 'Logged in, but this account is not allowed to read system info (needs the administrators group)');
@@ -322,7 +336,12 @@ const L = {
       const label = s => DSM_STATE[s] || String(s), vname = v => (v.vol_path || v.id || 'Volume').replace('/', '');
       const health = [...(O.volumes || []).filter(v => v.status && v.status !== 'normal').map(v => ({ source: 'storage', type: ['crashed', 'failed'].includes(v.status) ? 'error' : 'warning', message: `${vname(v)}: ${label(v.status).toLowerCase()}. Check Storage Manager in DSM` })),
         ...(O.disks || []).filter(d => d.status && !['normal', 'initialized'].includes(d.status)).map(d => ({ source: 'storage', type: 'warning', message: `${d.name || d.id || 'Disk'}: ${label(d.status).toLowerCase()}` }))];
-      return { badge: bad, stats, listTitle: rows.length ? 'Volumes' : '', rows, health, foot };
+      const want = inst.updates ?? ['dsm', 'packages'];
+      const [du, pk] = await Promise.all([want.includes('dsm') ? dsmCached(inst.id + ':dsm', () => dsmUpdate(call)) : null, want.includes('packages') ? dsmCached(inst.id + ':pkg', () => dsmPackages(call)) : null]);
+      const upRows = [...(du?.available ? [{ id: 'dsm-update', title: 'DSM update available', sub: du.version, right: 'update', tone: 'warn' }] : []), ...(pk || []).slice(0, 8).map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', tone: 'warn' })), ...((pk || []).length > 8 ? [{ id: 'pkg-more', title: `+${pk.length - 8} more packages`, right: 'update', tone: 'warn' }] : [])];
+      const nUp = (du?.available ? 1 : 0) + (pk || []).length;
+      if (nUp) stats.push({ k: 'Updates', v: nUp, tone: 'warn' });
+      return { badge: bad, stats, listTitle: rows.length ? 'Volumes' : '', rows, health, foot, extra: upRows.length ? [{ title: 'Updates', rows: upRows }] : undefined };
     } finally { req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'logout', session: 'Core', _sid: sid })).catch(() => {}); }
   },
   async unifi(inst) {
