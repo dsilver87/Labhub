@@ -59,7 +59,7 @@ export function linkEl(inst, ctx, wid) {
 // Typing only redraws the list, so the box keeps focus through refreshes (the text is kept per widget).
 const FQ = new Map(), FT = new Map();
 function containerList(inst, x, ctx, wid, slot, kind = 'containers') {
-  const CHIPS = CHIP_SETS[kind] || CHIP_SETS.containers, noun = kind === 'hosts' ? 'hosts' : 'containers';
+  const CHIPS = CHIP_SETS[kind] || CHIP_SETS.containers, noun = kind === 'hosts' ? 'hosts' : kind === 'series' ? 'series' : 'containers';
   const saved = normFilter(ctx.settings.listFilter?.[wid]), all = x.rows, stacks = stacksOf(all), cnt = counts(all), f = { ...saved, q: FQ.get(wid) || '' };
   if (f.stack && !stacks.includes(f.stack)) f.stack = '';
   const save = () => ctx.setSetting('listFilter', { ...(ctx.settings.listFilter || {}), [wid]: { chip: f.chip, stack: f.stack } });
@@ -68,7 +68,7 @@ function containerList(inst, x, ctx, wid, slot, kind = 'containers') {
   const drawChips = () => chips.replaceChildren(...CHIPS.filter(([k]) => k === 'all' || k === f.chip || cnt[k]).map(([k, t]) => h('button', { type: 'button', class: k === f.chip ? 'on' : '', 'aria-pressed': k === f.chip, onclick: () => { f.chip = k; save(); } }, `${t} ${cnt[k]}`)));
   const fill = () => {
     const rows = applyFilter(all, f), n = rows.filter(r => r.badge).length, plain = f.chip === 'all' && !f.q.trim() && !f.stack;
-    title.textContent = `${x.title || 'Containers'} · ${rows.length === all.length ? all.length : `${rows.length} of ${all.length}`}`;
+    title.textContent = `${x.title || noun} · ${rows.length === all.length ? all.length : `${rows.length} of ${all.length}`}`;
     list.replaceChildren(...(rows.length ? rows.map(r => rowEl(inst, r, ctx)) : [h('div', { class: 'foot-note' }, 'Nothing matches this filter.')]));
     slot.replaceChildren(...(ctx.editing || !n ? [] : [h('button', { class: 'btn sm', type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; if ((await ctx.act(inst, rows.filter(r => r.badge).map(r => `${r.id}|${r.title}`).join(','), 'update-many', `Update ${n} container${n === 1 ? '' : 's'}? Each pulls its new image and is recreated.`)) === false) b.disabled = false; } }, plain ? `Update all (${n})` : `Update ${n} shown`)]));
   };

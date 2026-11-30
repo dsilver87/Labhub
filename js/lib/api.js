@@ -319,12 +319,15 @@ const L = {
     const t = await req(`${b}/api/v1/auth/login`, { method: 'POST', headers: J, body: JSON.stringify({ username: inst.user, password: inst.pass }) });
     if (!t?.accessToken) throw new ApiError('auth', 'Authentication failed (check the username and password)');
     const H = { ...J, Authorization: 'Bearer ' + t.accessToken };
-    const [ver, libs, recent] = await Promise.allSettled([req(`${b}/api/v1/version`, { headers: H }), req(`${b}/api/v1/libraries`, { headers: H }), req(`${b}/api/v1/app/books/recently-added?limit=6`, { headers: H })]);
-    if ([ver, libs, recent].every(r => r.status === 'rejected')) throw ver.reason;
+    const [ver, libs, recent, ser] = await Promise.allSettled([req(`${b}/api/v1/version`, { headers: H }), req(`${b}/api/v1/libraries`, { headers: H }), req(`${b}/api/v1/app/books/recently-added?limit=6`, { headers: H }), req(`${b}/api/v1/app/series?size=200&sort=recentlyAdded&dir=desc`, { headers: H })]);
+    if ([ver, libs, recent, ser].every(r => r.status === 'rejected')) throw ver.reason;
     const list = recent.status === 'fulfilled' && Array.isArray(recent.value) ? recent.value : [];
+    const sv = ser.status === 'fulfilled' ? ser.value : null, S = Array.isArray(sv?.content) ? sv.content : [];
+    const seriesRows = S.map(x => { const n = Number(x.bookCount) || 0, tot = Math.max(Number(x.seriesTotal) || 0, n), read = Math.min(Number(x.booksRead) || 0, n), miss = tot - n;
+      return { id: x.seriesName, title: x.seriesName || 'Series', sub: [(x.authors || []).join(', '), miss > 0 ? `${miss} missing` : ''].filter(Boolean).join(' · '), right: `${read}/${tot} read`, progress: tot ? Math.round(read / tot * 100) : 0, state: !n || !read ? 'unread' : read >= n ? 'done' : 'reading' }; });
     const v = ver.status === 'fulfilled' ? ver.value : null, cur = v?.current || '', upd = !!(cur && v?.latest && v.latest !== cur);
-    return { badge: upd ? 1 : 0, stats: [{ k: 'Libraries', v: libs.status === 'fulfilled' && Array.isArray(libs.value) ? libs.value.length : '–' }, { k: 'Recently added', v: list.length }, { k: 'Version', v: cur || '–', tone: upd ? 'accent' : undefined }],
-      listTitle: list.length ? 'Recently added' : '', rows: list.map(x => ({ id: x.id, title: x.title || 'Untitled', sub: [(x.authors || []).join(', '), x.seriesName ? x.seriesName + (x.seriesNumber ? ' #' + x.seriesNumber : '') : ''].filter(Boolean).join(' · ') })),
+    return { badge: upd ? 1 : 0, stats: [{ k: 'Libraries', v: libs.status === 'fulfilled' && Array.isArray(libs.value) ? libs.value.length : '–' }, { k: 'Series', v: sv ? (Number(sv.totalElements) || S.length) : '–' }, { k: 'Version', v: cur || '–', tone: upd ? 'accent' : undefined }],
+      listTitle: list.length ? 'Recently added' : '', rows: list.map(x => ({ id: x.id, title: x.title || 'Untitled', sub: [(x.authors || []).join(', '), x.seriesName ? x.seriesName + (x.seriesNumber ? ' #' + x.seriesNumber : '') : ''].filter(Boolean).join(' · ') })), extra: [{ title: 'Series', rows: seriesRows }],
       foot: upd ? `Update available: ${v.latest}` : '' };
   },
   async 'home-assistant'(inst) {
