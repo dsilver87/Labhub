@@ -124,7 +124,7 @@ export function instancePage(app, id) {
     } }, 'Save');
     const btns = h('div', { class: 'btnrow' }, save, test, h('button', { class: 'btn', type: 'button', onclick: () => { if (existing && JSON.stringify(inst) !== JSON.stringify(existing) && !confirm('Discard your changes?')) return; if (existing && history.length > 1) history.back(); else app.go('#/settings'); } }, 'Cancel'), h('button', { class: 'btn', onclick: () => app.go('#/settings/new') }, 'Add another service'),
       !creating || app.state.instances.some(x => x.id === inst.id) ? h('button', { class: 'btn danger', onclick: async () => { if (!confirm(`Delete ${label(inst)}?`)) return; app.state.instances = app.state.instances.filter(x => x.id !== inst.id); reconcile(app.state); await saveState(app.state); app.rebuild(); app.go('#/settings'); } }, 'Delete') : null);
-    out.append(h('div', { class: 'card' }, h('h3', {}, creating && !existing ? 'New ' + svc.name : label(inst)), svc.auth !== 'none' ? h('a', { class: 'sm', href: '#/guide/' + inst.type, target: '_blank', rel: 'noopener', style: { display: 'inline-block', marginBottom: '8px' } }, 'Where to find this in the guide ↗') : null, grid, status, btns),
+    out.append(h('div', { class: 'card' }, h('h3', {}, creating && !existing ? 'New ' + svc.name : label(inst)), svc.auth !== 'none' ? h('a', { class: 'sm', href: 'guide.html#' + inst.type, target: '_blank', rel: 'noopener', style: { display: 'inline-block', marginBottom: '8px' } }, 'Where to find this in the guide ↗') : null, grid, status, btns),
       app.state.instances.some(x => x.id === inst.id) && SERVICES[inst.type].widget ? h('p', { class: 'sm' }, h('a', { href: '#/diagnostics/' + inst.id }, 'Run full diagnostics for this service →')) : '',
       h('p', { class: 'sm muted' }, 'HTTPS servers with self-signed certificates must be trusted by your browser first: open the URL once in a tab and accept the certificate.'));
     return [h('h2', {}, 'Settings'), out];
@@ -154,9 +154,9 @@ function heightCard(app) {
     h('div', { class: 'sm muted', style: { margin: 0 } }, 'Short widgets grow to the minimum. Taller ones stop at the maximum and scroll inside. If they clash, the maximum wins. Set both to the same value for fixed-height widgets.'));
 }
 
-export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['backup', 'Backup']];
-const tabHref = k => (k === 'backup' ? '#/backup' : '#/settings/' + k);
-const tabsEl = cur => h('nav', { class: 'tabs', 'aria-label': 'Settings sections' }, ...SET_TABS.map(([k, t]) => h('a', { href: tabHref(k), class: k === cur ? 'on' : '', 'aria-current': k === cur ? 'page' : null }, t)));
+export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['diagnostics', 'Diagnostics'], ['backup', 'Backup']];
+const tabHref = k => (k === 'backup' ? '#/backup' : k === 'diagnostics' ? '#/diagnostics' : '#/settings/' + k);
+export const tabsEl = cur => h('nav', { class: 'tabs', 'aria-label': 'Settings sections' }, ...SET_TABS.map(([k, t]) => h('a', { href: tabHref(k), class: k === cur ? 'on' : '', 'aria-current': k === cur ? 'page' : null }, t)));
 export function generalPage(app, servicesCard, tab = 'services') {
   const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
   const styles = [['logo', 'Logo · original colours'], ['logo-cyan', 'Logo · cyan'], ['mono', 'Monogram · brand colours'], ['mono-cyan', 'Monogram · cyan']];

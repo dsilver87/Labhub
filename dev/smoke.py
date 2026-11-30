@@ -23,11 +23,16 @@ async def main():
             page.on('pageerror', lambda e: problems.append(f'pageerror: {e}'))
             page.on('console', lambda m: problems.append(f'console.{m.type}: {m.text}') if m.type == 'error' and not IGNORE.search(m.text) else None)
         await pg.goto(base + 'app.html'); await pg.evaluate('s=>chrome.storage.local.set({state:s})', STATE)
-        views = ['#/', '#/settings', '#/settings/new', '#/settings/a', '#/settings/c', '#/diagnostics', '#/backup', '#/guide', '#/whats-new']
+        views = ['#/', '#/settings', '#/settings/new', '#/settings/a', '#/settings/c', '#/diagnostics', '#/backup', '#/whats-new']
         for i, v in enumerate(views):
             await pg.goto(base + 'app.html' + v); await pg.reload(); await pg.wait_for_timeout(700)
             if v == '#/settings/new': await pg.locator('.tile').first.click(); await pg.wait_for_timeout(300)
             if shots: await pg.screenshot(path=os.path.join(shots, f'{i:02d}-{re.sub(r"[^a-z]+", "-", v) or "home"}.png'))
+        await pg.goto(base + 'guide.html#dockhand'); await pg.reload(); await pg.wait_for_timeout(900)
+        if shots: await pg.screenshot(path=os.path.join(shots, 'guide.png'))
+        if await pg.evaluate("()=>[document.querySelectorAll('.doc h2').length,!!document.querySelector('.row.active')]") != [13, True]: problems.append('guide page did not render its sections or highlight the current one')
+        await pg.goto(base + 'app.html#/guide/start'); await pg.wait_for_timeout(900)
+        if not pg.url.endswith('guide.html#start'): problems.append('#/guide did not redirect to guide.html: ' + pg.url)
         # keyboard reordering: Alt+Down on the first drag handle moves that service down one place
         await pg.evaluate('s=>chrome.storage.local.set({state:s})', {**STATE, 'settings': {**STATE['settings'], 'serviceOrder': 'custom', 'customOrderSet': True, 'groupServices': False}, 'popupOrder': ['a', 'b', 'c', 'd']})
         await pg.goto(base + 'app.html#/settings'); await pg.reload(); await pg.wait_for_timeout(700)
@@ -47,5 +52,5 @@ async def main():
         await ctx.close()
     shutil.rmtree(tmp, ignore_errors=True)
     if problems: print('\n'.join(problems)); sys.exit(1)
-    print(f'Smoke test passed ({len(views)} views, popup, About)')
+    print(f'Smoke test passed ({len(views)} views, guide, popup, About)')
 asyncio.run(main())

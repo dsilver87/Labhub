@@ -6,7 +6,7 @@ import { runDiag, buildReport, clock } from '../lib/diag.js';
 import { VERSION } from '../lib/changelog.js';
 import { needsData } from '../lib/views.js';
 
-export function diagPage(app, onlyId) {
+export function diagPage(app, onlyId, tabs = null) {
   const list = app.state.instances.filter(needsData), results = {};
   let running = false;
   const out = h('div', { class: 'list' });
@@ -51,8 +51,8 @@ export function diagPage(app, onlyId) {
   draw();
   const target = onlyId && list.find(i => i.id === onlyId);
   if (target) queueMicrotask(() => checkMany([target]));
-  return h('div', { class: 'page' }, h('h2', {}, 'Diagnostics'),
+  return h('div', { class: 'page' }, h('h2', {}, tabs ? 'Settings' : 'Diagnostics'), tabs,
     h('div', { class: 'card' }, h('div', { class: 'sm muted', style: { margin: 0 } }, 'Checks each service once, as the dashboard does, and shows what came back. Copy gives a redacted summary (service types, status codes and field names, no names, addresses or keys) you can share when something looks wrong.'),
-      app.state.settings.demo ? h('div', { class: 'state note' }, 'Demo mode is on, so these checks use sample data. Turn it off under General to test your real services.') : null,
+      app.state.settings.demo ? h('div', { class: 'state note' }, 'Demo mode is on, so these checks use sample data. Turn it off under Settings → Look and feel to test your real services.') : null,
       list.length ? h('div', { class: 'acts', style: { margin: '10px 0' } }, runAll, copyAll) : h('div', { class: 'muted' }, 'No services with a widget yet.'), status, out, box));
 }

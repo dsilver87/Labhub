@@ -9,9 +9,9 @@ import { presetOf, groupServices } from '../lib/presets.js';
 import { allShown, fallbackDash, startDash } from '../lib/views.js';
 import { createJump, isMac } from './jump.js';
 import { applyTheme } from '../lib/theme.js';
-import { instancePage, generalPage, backupPage, SET_TABS } from './settings.js';
+import { instancePage, generalPage, backupPage, SET_TABS, tabsEl } from './settings.js';
 import { installA11y } from './a11y.js';
-import { guidePage, whatsNewPage, openAbout } from './pages.js';
+import { whatsNewPage, openAbout } from './pages.js';
 import { diagPage } from './diag.js';
 import { groupedLists, dragWrap } from './groups.js';
 import { setAppIcon, appIconSrc, refreshAppIcons } from '../lib/appicon.js';
@@ -69,7 +69,7 @@ function cogMenu() {
   const seen = app.state.settings.lastSeenVersion === VERSION;
   const menu = h('div', { class: 'menu up', role: 'menu' });
   const item = (t, hash, dot) => h('button', { role: 'menuitem', class: dot ? 'update-dot' : null, onclick: () => { menu.remove(); typeof hash === 'function' ? hash() : app.go(hash); } }, t);
-  const btn = h('button', { class: 'srow at-icon' + (!seen ? ' update-dot' : ''), 'aria-haspopup': 'menu', 'aria-label': 'Settings and help', title: 'Settings and help', onclick: e => { e.stopPropagation(); if (menu.isConnected) { menu.remove(); return; } menu.replaceChildren(item('Settings', '#/settings'), item('Diagnostics', '#/diagnostics'), h('div', { class: 'sep', role: 'separator' }), item('User guide', () => window.open('#/guide', '_blank', 'noopener')), item("What's new", '#/whats-new', !seen), item('About', openAbout)); wrap.append(menu); document.addEventListener('click', () => menu.remove(), { once: true }); } }, svg('cog', 18), h('span', { class: 'lbl' }, 'Settings'));
+  const btn = h('button', { class: 'srow at-icon' + (!seen ? ' update-dot' : ''), 'aria-haspopup': 'menu', 'aria-label': 'Settings and help', title: 'Settings and help', onclick: e => { e.stopPropagation(); if (menu.isConnected) { menu.remove(); return; } menu.replaceChildren(item('Settings', '#/settings'), h('div', { class: 'sep', role: 'separator' }), item('User guide', () => window.open('guide.html', '_blank', 'noopener')), item("What's new", '#/whats-new', !seen), item('About', openAbout)); wrap.append(menu); document.addEventListener('click', () => menu.remove(), { once: true }); } }, svg('cog', 18), h('span', { class: 'lbl' }, 'Settings'));
   const wrap = h('div', { class: 'cog' }, btn);
   return wrap;
 }
@@ -92,10 +92,11 @@ async function route() {
   toolbarSlot.replaceChildren(); let page, title;
   if (parts[0] === 'd') { s.lastDash = (app.state.dashboards || []).some(d => d.id === parts[1] && !d.hidden) ? parts[1] : fallbackDash(app.state); await saveState(app.state); location.replace('#/'); return; }
   if (!parts.length) { cur = createDashboard(app); page = cur.el; title = 'Dashboard'; }
+  else if (parts[0] === 'settings' && parts[1] === 'diagnostics') { location.replace('#/diagnostics'); return; }
   else if (parts[0] === 'settings') { title = 'Settings'; page = h('div', { class: 'scroll' }, parts[1] && !SET_TABS.some(t => t[0] === parts[1]) ? instancePage(app, parts[1]) : generalPage(app, settingsList, parts[1])); }
-  else if (parts[0] === 'diagnostics') { title = 'Diagnostics'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1])); }
+  else if (parts[0] === 'diagnostics') { title = 'Settings'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1], tabsEl('diagnostics'))); }
   else if (parts[0] === 'backup') { title = 'Settings'; page = h('div', { class: 'scroll' }, backupPage(app)); }
-  else if (parts[0] === 'guide') { title = 'User guide'; page = h('div', { class: 'scroll' }, guidePage(parts[1])); }
+  else if (parts[0] === 'guide') { location.replace('guide.html' + (parts[1] ? '#' + parts[1] : '')); return; }
   else if (parts[0] === 'whats-new') { title = "What's new"; page = h('div', { class: 'scroll' }, whatsNewPage()); if (s.lastSeenVersion !== VERSION) { s.lastSeenVersion = VERSION; await saveState(app.state); document.querySelectorAll('.update-dot').forEach(e => e.classList.remove('update-dot', 'at-icon')); } }
   else if (parts[0] === 'about') { location.replace('#/'); openAbout(); return; }
   else { title = 'Not found'; page = h('div', { class: 'scroll' }, h('p', {}, 'Page not found.')); }
@@ -106,12 +107,12 @@ function settingsList() {
   const card = h('div', { class: 'card' });
   const draw = () => {
     const st = app.state, custom = st.settings.serviceOrder === 'custom', l = orderedServices(st.instances, st.settings, st.popupOrder), save = () => saveState(st);
-    const slots = [], row = i => { const pill = h('span'), su = h('div', { class: 'su' }, i.url); slots.push({ i, pill, su }); return h('div', { class: 'item prow', 'data-id': i.id, style: custom ? { padding: '4px 0' } : null }, custom ? h('span', { class: 'grip', draggable: 'true', tabindex: '0', role: 'button', title: 'Drag to reorder, or press Alt+Up / Alt+Down', 'aria-label': 'Reorder ' + label(i) + ' (drag, or Alt+Up / Alt+Down)' }, svg('grip')) : null, icon(i, st.settings.iconStyle, 20), h('div', { class: 'tx' }, h('div', { class: 'ti' }, label(i)), su), pill, h('a', { class: 'btn sm', href: '#/settings/' + i.id }, 'Edit')); };
+    const slots = [], row = i => { const pill = h('span'), chk = h('span'), su = h('div', { class: 'su' }, i.url); slots.push({ i, pill, su, chk }); return h('div', { class: 'item prow', 'data-id': i.id, style: custom ? { padding: '4px 0' } : null }, custom ? h('span', { class: 'grip', draggable: 'true', tabindex: '0', role: 'button', title: 'Drag to reorder, or press Alt+Up / Alt+Down', 'aria-label': 'Reorder ' + label(i) + ' (drag, or Alt+Up / Alt+Down)' }, svg('grip')) : null, icon(i, st.settings.iconStyle, 20), h('div', { class: 'tx' }, h('div', { class: 'ti' }, label(i)), su), pill, chk, h('a', { class: 'btn sm', href: '#/settings/' + i.id }, 'Edit')); };
     card.replaceChildren(h('h3', {}, 'Services'), ...(custom && l.length ? [h('div', { class: 'sm muted', style: { margin: 0 } }, 'Drag to set your order' + (st.settings.groupServices ? ' within each group.' : '.'))] : []),
       ...(l.length ? groupedLists(st.settings, l, 'svc-', row, { redraw: draw, save, wrap: custom ? dragWrap(st, l, draw) : undefined }) : [h('div', { class: 'muted' }, 'No services yet.')]), h('div', {}, h('a', { class: 'btn primary', href: '#/settings/new' }, '+ Add service or instance')));
     // The last result of each refresh: a pill, and the reason under the address when it failed. No extra requests.
-    if (!st.settings.demo || st.instances.length) getCache().then(c => slots.forEach(({ i, pill, su }) => { const x = c[i.id]; if (!x || !hasWidget(i)) return;
-      if (x.error) { pill.className = 'chip pill pill-bad'; pill.textContent = x.kind === 'auth' ? 'Sign-in' : x.kind === 'timeout' ? 'Timeout' : 'Unavailable'; su.append(h('div', { class: 'err' }, sentence(x.error))); } else if (x.data) { pill.className = 'chip pill pill-ok'; pill.textContent = 'Online'; } }));
+    if (!st.settings.demo || st.instances.length) getCache().then(c => slots.forEach(({ i, pill, su, chk }) => { const x = c[i.id]; if (!x || !hasWidget(i)) return;
+      if (x.error) { pill.className = 'chip pill pill-bad'; pill.textContent = x.kind === 'auth' ? 'Sign-in' : x.kind === 'timeout' ? 'Timeout' : 'Unavailable'; su.append(h('div', { class: 'err' }, sentence(x.error))); chk.replaceChildren(h('a', { class: 'btn sm', href: '#/diagnostics/' + i.id, title: 'Run diagnostics for ' + label(i) }, 'Check')); } else if (x.data) { pill.className = 'chip pill pill-ok'; pill.textContent = 'Online'; } }));
   };
   draw(); return card;
 }

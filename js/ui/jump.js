@@ -14,7 +14,7 @@ export function createJump(app) {
     dlg.close();
     if (it.target.action === 'search') { panel.reset(); sdlg.showModal(); panel.focus(); return; }
     if (it.target.url) { if (app.state.settings.openInNewTab) window.open(it.target.url, '_blank', 'noopener'); else location.href = it.target.url; }
-    else if (it.target.hash === '#/guide') window.open('#/guide', '_blank', 'noopener');
+    else if (it.target.hash === '#/guide') window.open('guide.html', '_blank', 'noopener');
     else app.go(it.target.hash);
   }
   function draw() {
