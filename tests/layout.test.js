@@ -24,7 +24,7 @@ describe('dashboards layout', () => {
   });
   it('normaliseDash keeps membership only, drops unknown, never auto-adds', () => {
     const l = L.normaliseDash({ order: ['b', 'zz', 'b'], hidden: ['b'], sizes: { b: 'L' } }, ['a', 'b', 'c'], { a: 'S' });
-    expect(l).toEqual({ order: ['b'], hidden: [], sizes: { b: 'L' } });
+    expect(l).toEqual({ order: ['b'], hidden: [], sizes: { b: 'L' }, heights: {} });
     expect(L.normaliseDash(null, ['a']).order).toEqual([]);
   });
   it('add and remove', () => {

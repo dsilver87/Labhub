@@ -12,3 +12,16 @@ export function heightCfg(s) {
 }
 // Grid rows (ROW px each) a widget of this height takes in Stack mode, including the gap under it.
 export const rowSpan = height => Math.max(1, Math.ceil((height + GAP) / ROW));
+// Dragging a widget's bottom edge: round, clamp, and snap to a neighbour's bottom edge when within tol px.
+// targets are the heights this widget would need to end level with each other widget.
+export function snapHeight(h, targets = [], tol = 12) {
+  const v = Math.min(MAX_PX, Math.max(MIN_PX, h));
+  let best = null;
+  for (const t of targets) if (t >= MIN_PX && t <= MAX_PX && Math.abs(t - v) <= tol && (best === null || Math.abs(t - v) < Math.abs(best - v))) best = t;
+  return Math.round(best ?? v);
+}
+// Dragging the right edge: the widget width as a share of the grid picks S (4/12), M (6/12) or L (12/12).
+export function sizeFromWidth(w, gridW) {
+  const f = w / (gridW || 1);
+  return [['S', 1 / 3], ['M', 1 / 2], ['L', 1]].reduce((a, b) => Math.abs(b[1] - f) < Math.abs(a[1] - f) ? b : a)[0];
+}

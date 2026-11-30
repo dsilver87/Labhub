@@ -8,6 +8,7 @@ import { widgetEl, combinedEl, linkEl, searchEl } from './widgets.js';
 import { createSearch, searchEnv } from './search.js';
 import { presetOf, resetPreset } from '../lib/presets.js';
 import { heightCfg, rowSpan } from '../lib/heights.js';
+import { addHandles } from './resize.js';
 import { ago } from '../lib/format.js';
 import { isStale } from '../lib/diag.js';
 import { widgetItems, defaultSizes, needsData, itemTitle, allLayout, dashLayout, allShown, fallbackDash } from '../lib/views.js';
@@ -92,12 +93,13 @@ export function createDashboard(app) {
   }
   let ro = null;
   // Applies the Widget height settings. Stack: each widget takes as many small grid rows as it is tall.
-  function sizeGrid(grid) {
+  function sizeGrid(grid, lay) {
     ro?.disconnect(); ro = null;
     const cfg = heightCfg(app.state.settings), stack = cfg.mode === 'stack';
     grid.classList.add(cfg.mode);
     if (!editing) { if (cfg.min) grid.style.setProperty('--wmin', cfg.min + 'px'); if (cfg.max) { grid.style.setProperty('--wmax', cfg.max + 'px'); grid.classList.add('capped'); } }
-    const fit = el => { if (stack) el.style.gridRowEnd = 'span ' + rowSpan(el.offsetHeight); el.classList.toggle('scrolls', grid.classList.contains('capped') && el.scrollHeight > el.clientHeight + 1); };
+    for (const el of grid.children) { const px = lay.heights?.[el.dataset.id]; if (px) { el.style.height = px + 'px'; el.classList.add('fixed'); } }
+    const fit = el => { if (stack) el.style.gridRowEnd = 'span ' + rowSpan(el.offsetHeight); el.classList.toggle('scrolls', (grid.classList.contains('capped') || el.classList.contains('fixed')) && el.scrollHeight > el.clientHeight + 1); };
     for (const el of grid.children) fit(el);
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(es => es.forEach(e => fit(e.target))); for (const el of grid.children) ro.observe(el); }
   }
@@ -108,7 +110,10 @@ export function createDashboard(app) {
     if (!app.instances().length) { root.replaceChildren(firstRun()); return; }
     const c = ctx(); c.layout = lay;
     const grid = h('div', { class: 'grid' + (editing ? ' editing-grid' : '') });
-    for (const id of L.visible(lay)) { const it = items().find(i => i.id === id); if (it) grid.append(it.view === 'search' ? searchEl(it.insts, c, it.id) : it.combined ? combinedEl(it.insts, c, it.id) : it.link ? linkEl(it.inst, c, it.id) : widgetEl(it.inst, c, it.view, it.id)); }
+    for (const id of L.visible(lay)) { const it = items().find(i => i.id === id); if (!it) continue;
+      const el = it.view === 'search' ? searchEl(it.insts, c, it.id) : it.combined ? combinedEl(it.insts, c, it.id) : it.link ? linkEl(it.inst, c, it.id) : widgetEl(it.inst, c, it.view, it.id);
+      if (editing) addHandles(el, grid, { height: px => { draft = L.setHeight(draft, it.id, px); render(); }, size: s => { draft = L.setSize(draft, it.id, s); render(); } });
+      grid.append(el); }
     if (editing) wireDnD(grid);
     const dsh = curDash();
     if (dsh && !L.visible(lay).length) frag.push(h('div', { class: 'foot-note', style: { margin: '8px 0 16px' } }, editing ? 'Nothing here yet. Add widgets from the list below.' : 'This dashboard is empty. Use Edit layout to add widgets.'));
@@ -118,7 +123,7 @@ export function createDashboard(app) {
     const lk = links();
     if (lk.length && !editing && !dsh) frag.push(h('div', { class: 'tiles' }, lk.map(i => h('a', { class: 'tile', href: openUrl(i) || '#', target: app.state.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, icon(i, app.state.settings.iconStyle, 24), h('span', {}, label(i))))));
     const keep = search.el.contains(document.activeElement) ? document.activeElement : null;
-    root.replaceChildren(...frag); sizeGrid(grid); sync(); search.refresh(); keep?.focus();
+    root.replaceChildren(...frag); sizeGrid(grid, lay); sync(); search.refresh(); keep?.focus();
   }
   function addTray(lay, d) {
     const missing = items().filter(i => !lay.order.includes(i.id)), dz = defaultSizes(app.instances());

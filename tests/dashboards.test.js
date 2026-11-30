@@ -25,7 +25,7 @@ describe('dashboards', () => {
   });
   it('custom dashboards hold only what was added and drop removed services', () => {
     const d = sanitiseDashboards([{ id: 'd1', name: '  Media  ', layout: { order: ['s#queue', 'gone', 'r'], sizes: { r: 'L' } } }], [s, r]);
-    expect(d).toEqual([{ id: 'd1', name: 'Media', layout: { order: ['s#queue', 'r'], hidden: [], sizes: { 's#queue': 'M', r: 'L' } } }]);
+    expect(d).toEqual([{ id: 'd1', name: 'Media', layout: { order: ['s#queue', 'r'], hidden: [], sizes: { 's#queue': 'M', r: 'L' }, heights: {} } }]);
     expect(dashLayout(d[0].layout, [r]).order).toEqual(['r']);
   });
   it('sanitise: rejects reserved/duplicate ids, caps count, defaults names', () => {
