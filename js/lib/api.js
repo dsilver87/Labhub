@@ -301,7 +301,7 @@ const L = {
       })).sort((a, c) => a.rank - c.rank).slice(0, 300);
       if (rows.length) extra.push({ title: 'Containers', rows, filter: 'containers' });
     }
-    return { badge: sum('upd') + sum('unhealthy'), appUpdates: dhUpdates(self, selfUpd, sum('upd'), extra), stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'accent') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
+    return { badge: sum('upd') + sum('unhealthy'), appUpdates: dhUpdates(self, selfUpd, sum('upd'), extra), stats: [{ k: 'Running', v: `${sum('running')}/${sum('total')}` }, { k: 'Updates', v: sum('upd'), tone: tone(sum('upd'), 'warn') }, { k: 'Unhealthy', v: sum('unhealthy'), tone: tone(sum('unhealthy'), 'bad') }],
       listTitle: 'Environments', rows: per.map(p => ({ id: p.env.id, title: p.env.name || 'Environment ' + p.env.id, sub: `${p.running} of ${p.total} running`, right: p.upd ? p.upd + ' updates' : '', progress: pct(p.running, p.total) })),
       extra, controls: inst.controls ? [{ key: 'check-updates', label: 'Check for updates' }, ...(sum('upd') > 0 ? [{ key: 'update-all', label: `Update all (${sum('upd')})`, confirm: `Update ${sum('upd')} container${sum('upd') === 1 ? '' : 's'}? Each pulls its new image and is recreated.` }] : [])] : undefined };
   },

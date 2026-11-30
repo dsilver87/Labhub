@@ -146,7 +146,7 @@ export function createSearch(env) {
     if (!f || f.load || f.err) return h('div', { class: 'sform foot-note' }, f?.err || 'Loading options…');
     const tv = r.kind === 'tv', list = f.servers.filter(x => x.is4k === f.is4k), d = f.detail, busyReq = pending.has(r.key);
     const change = async fn => { fn(); try { await loadServer(r, f, null); } catch (e) { f.err = `Couldn't read options: ${e.message}`; } draw(); };
-    const sel = (lab, opts, val, on) => h('label', { class: 'sf' }, h('span', {}, lab), h('select', { class: 'field', onchange: e => on(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(val) ? true : null }, t))));
+    const sel = (lab, opts, val, on, cls = '') => h('label', { class: 'sf' + cls }, h('span', {}, lab), h('select', { class: 'field', onchange: e => on(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(val) ? true : null }, t))));
     const chk = (lab, on, checked, dis) => h('label', { class: 'chk sfc' }, h('input', { type: 'checkbox', checked: checked ? true : null, disabled: dis ? true : null, onchange: e => on(e.target.checked) }), lab);
     const seasons = tv && f.seasonList?.length ? h('div', { class: 'sf' }, h('span', {}, 'Seasons'), h('div', { class: 'chips' }, chk('All seasons', v => { f.all = v; draw(); }, f.all),
       ...(f.all ? [] : f.seasonList.map(x => chk(`${x.name}${x.eps ? ` (${x.eps})` : ''}${x.have ? ` · ${x.have}` : ''}`, v => { v ? f.seasons.add(x.n) : f.seasons.delete(x.n); draw(); }, f.seasons.has(x.n) || !!x.have, !!x.have))))) : null;
@@ -155,7 +155,7 @@ export function createSearch(env) {
     return h('div', { class: 'sform' }, seasons,
       f.servers.some(x => x.is4k) ? chk('Request in 4K', v => change(() => { f.is4k = v; Object.assign(f, pickSeerrServer(f.servers, { is4k: v })); }), f.is4k) : null,
       list.length > 1 ? sel('Server', list.map(x => [x.id, x.name]), f.serverId, v => change(() => { f.serverId = Number(v); })) : null,
-      d && d.roots.length ? sel('Root folder', d.roots.map(x => [x.path, x.free != null ? `${x.path} (${bytes(x.free)} free)` : x.path]), f.root, v => { f.root = v; }) : null,
+      d && d.roots.length ? sel('Root folder', d.roots.map(x => [x.path, x.free != null ? `${x.path} (${bytes(x.free)} free)` : x.path]), f.root, v => { f.root = v; }, ' wide') : null,
       d && d.profiles.length ? sel('Quality profile', d.profiles.map(x => [x.id, x.name]), f.profile, v => { f.profile = Number(v); }) : null,
       d && d.tags.length ? h('div', { class: 'sf' }, h('span', {}, 'Tags'), h('div', { class: 'chips' }, d.tags.map(t => chk(t.label, v => { f.tags = v ? [...new Set([...f.tags, t.id])] : f.tags.filter(x => x !== t.id); }, f.tags.includes(t.id))))) : null,
       !f.servers.length ? h('div', { class: 'foot-note sfc' }, 'Seerr didn\'t list any servers to choose from, so it will use its own defaults.') : null,

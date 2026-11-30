@@ -1,5 +1,6 @@
-export const VERSION = '0.64.5';
+export const VERSION = '0.64.6';
 export const CHANGELOG = [
+  { version: '0.64.6', date: '2026-12-01', title: 'Small fixes', items: ['The Dockhand Updates stat is now amber when updates are pending, like Synology and UniFi.','In the Seerr request form the Root folder drop-down now has its own full-width row, so a long path and its free space are no longer cut off.'] },
   { version: '0.64.5', date: '2026-12-01', title: 'Simpler toolbar popup', items: ['The toolbar popup now has one full-width Open Labhub button at the top instead of a button for each dashboard. It opens the dashboard you used last; switch dashboards from the sidebar.'] },
   { version: '0.64.4', date: '2026-12-01', title: 'UniFi firmware', items: ['New UniFi Firmware widget: every device with an amber update pill or a green up to date pill, updates first, then offline devices. The Updates dashboard uses it instead of Devices.','The UniFi Devices widget now lists devices with a firmware update first, with an amber update pill in place of online.'] },
   { version: '0.64.3', date: '2026-12-01', title: 'One update call-out', items: ['Pending updates now use the same amber pill everywhere: the Updates widget and dashboard, and the Synology Updates widget (it was plain amber text). Green still means up to date.','UniFi with nothing pending now reads All devices up to date.'] },
