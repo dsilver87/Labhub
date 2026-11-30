@@ -67,6 +67,8 @@ export const usedText = (used, tot) => { const p = tot ? (used / tot) * 100 : 0;
 const DSM_UPD = new Map();
 export const cmpVer = (a, b) => { const A = String(a || '').match(/\d+/g) || [], B = String(b || '').match(/\d+/g) || []; for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (+A[i] || 0) - (+B[i] || 0); if (d) return d < 0 ? -1 : 1; } return 0; };
 async function dsmCached(key, fn) { const h = DSM_UPD.get(key); if (h && Date.now() - h.t < 3600000) return h.v; let v = null; try { v = await fn(); } catch { v = null; } DSM_UPD.set(key, { t: Date.now(), v }); return v; }
+// When the (hourly cached) DSM update checks last ran for a service: the older of the two.
+const dsmCheckedAt = id => { const t = ['dsm', 'pkg'].map(k => DSM_UPD.get(id + ':' + k)?.t).filter(Boolean); return t.length ? Math.min(...t) : 0; };
 async function dsmUpdate(call) {
   const d = await call('SYNO.Core.Upgrade', 'check').catch(() => call('SYNO.Core.Upgrade.Server', 'check')), u = d?.update || d || {};
   return { available: u.available === true || u.available === 'true', version: String(u.version || '').trim() };
@@ -382,7 +384,7 @@ const L = {
       const checked = du != null || pk != null;
       if (checked) stats.push({ k: 'Updates', v: nOs + nApp, tone: nOs + nApp ? 'warn' : undefined });
       const appUpdates = !checked ? undefined : [...(du?.available ? [{ id: 'dsm', title: 'DSM', sub: du.version || 'Update available', right: 'update', pill: 'acc', to: 'updates' }] : []), ...(nApp ? [countRow('apps', 'Synology apps', nApp, 'package', pk.map(p => p.name), 'updates')] : [])];
-      return { badge: bad, stats, appUpdates, listTitle: rows.length ? 'Volumes' : '', rows, health, foot, updates: { os: du ? { available: !!du.available, version: du.version } : null, apps: pk } };
+      return { badge: bad, stats, appUpdates, appChecked: dsmCheckedAt(inst.id), listTitle: rows.length ? 'Volumes' : '', rows, health, foot, updates: { os: du ? { available: !!du.available, version: du.version } : null, apps: pk } };
     } finally { req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'logout', session: 'Core', _sid: sid })).catch(() => {}); }
   },
   async unifi(inst) {

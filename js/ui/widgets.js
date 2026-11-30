@@ -170,25 +170,25 @@ export function combinedEl(sources, ctx, wid) {
 
 
 // Updates for the apps themselves (Dockhand, Synology DSM and its packages, UniFi firmware), grouped by service name. Pure, so it can be tested.
-// `groups` have something to show: pending rows, or an error row when a service could not be read. `current` are checked and up to date; `unchecked` were read but report nothing.
+// `groups` are every service that was read: those with pending rows or an error first, then up-to-date ones (`ok`) with a single green row.
+// `unchecked` were read but report nothing (their update check is off). `at` is when the answer was last checked.
 export function collectAppUpdates(sources, cache) {
-  const groups = [], current = [], unchecked = []; let pending = 0, loading = false;
+  const groups = [], ok = [], current = [], unchecked = []; let pending = 0, loading = false;
   for (const inst of sources) {
-    const st = cache[inst.id] || {}, list = st.data?.appUpdates;
+    const st = cache[inst.id] || {}, list = st.data?.appUpdates, at = st.data?.appChecked || st.ts || 0;
     if (!st.data && !st.error) { loading = true; continue; }
-    if (list?.length) { pending += list.reduce((n, x) => n + (x.count || 1), 0); groups.push({ inst, rows: list, error: st.error || '', kind: st.kind }); }
-    else if (st.error) groups.push({ inst, rows: [], error: st.error, kind: st.kind });
-    else if (list) current.push(inst);
+    if (list?.length) { pending += list.reduce((n, x) => n + (x.count || 1), 0); groups.push({ inst, rows: list, error: st.error || '', kind: st.kind, at }); }
+    else if (st.error) groups.push({ inst, rows: [], error: st.error, kind: st.kind, at });
+    else if (list) { current.push(inst); ok.push({ inst, rows: [{ id: 'ok', title: 'Up to date', right: 'up to date', pill: 'ok' }], error: '', ok: true, at }); }
     else unchecked.push(inst);
   }
-  return { groups, current, unchecked, pending, loading };
+  return { groups: [...groups, ...ok], current, unchecked, pending, loading };
 }
 export function updatesEl(sources, ctx, wid) {
   const size = ctx.layout.sizes[wid] || 'M', r = collectAppUpdates(sources, ctx.cache), ic = h('span', { class: 'icpair' }, svg('updates', 18));
-  const names = list => list.map(label).join(', ');
-  const body = [];
+  const names = list => list.map(label).join(', '), body = [];
   for (const g of r.groups) {
-    body.push(h('div', { class: 'lt', style: { margin: '10px 0 4px' } }, label(g.inst)));
+    body.push(h('div', { class: 'lt', style: { margin: '10px 0 4px' } }, label(g.inst), g.at && !g.error ? h('span', { class: 'upd', style: { textTransform: 'none', letterSpacing: 0, marginLeft: '8px' } }, 'checked ' + ago(g.at)) : null));
     const rows = g.rows.map(x => {
       const el = rowEl(g.inst, x, ctx);
       if (x.to && ctx.goto && !ctx.editing) { const go = () => ctx.goto(g.inst, x.to); el.classList.add('clk'); el.setAttribute('role', 'link'); el.tabIndex = 0; el.title = 'Show the details'; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); }; }
@@ -198,10 +198,9 @@ export function updatesEl(sources, ctx, wid) {
     body.push(h('div', { class: 'list' }, rows));
   }
   if (r.loading && !r.groups.length) body.push(h('div', { class: 'state load' }, 'Loading…'));
-  else if (!r.groups.length) body.push(h('div', { class: 'foot-note' }, r.current.length ? 'Everything is up to date.' : 'Nothing to check yet.'));
-  const notes = [r.current.length && r.groups.length ? `Up to date and not shown: ${names(r.current)}` : '', r.unchecked.length ? `Not checked (turned off or unreadable): ${names(r.unchecked)}` : ''].filter(Boolean);
-  if (notes.length) body.push(h('div', { class: 'foot-note', style: { marginTop: '10px' } }, notes.join('\n')));
-  const pill = r.pending ? h('span', { class: 'chip pill pill-warn' }, `${r.pending} pending`) : r.groups.length || !r.current.length ? null : h('span', { class: 'chip pill pill-ok' }, 'All current');
+  else if (!r.groups.length) body.push(h('div', { class: 'foot-note' }, 'Nothing to check yet.'));
+  if (r.unchecked.length) body.push(h('div', { class: 'foot-note', style: { marginTop: '10px' } }, `Not checked (turned off or unreadable): ${names(r.unchecked)}`));
+  const issues = r.groups.some(g => !g.ok), pill = r.pending ? h('span', { class: 'chip pill pill-warn' }, `${r.pending} pending`) : issues || !r.current.length ? null : h('span', { class: 'chip pill pill-ok' }, 'All current');
   return h('section', { class: `w ${size}`, 'data-id': wid, 'aria-label': UPDATES_TITLE }, headEl(ctx, wid, size, ic, UPDATES_TITLE, null, pill, sources), body);
 }
 

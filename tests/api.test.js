@@ -113,7 +113,7 @@ describe('synology updates', () => {
     vi.stubGlobal('fetch', mk());
     const i = newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p' }), d = await loadInstance(i);
     expect(d.stats.at(-1)).toEqual({ k: 'Updates', v: 2, tone: 'warn' }); expect(d.extra).toBeUndefined();
-    expect(d.appUpdates.map(x => x.title)).toEqual(['DSM', 'Synology apps']); expect(d.appUpdates[1]).toMatchObject({ count: 1, sub: 'Container Manager', right: '1 update', to: 'updates' });
+    expect(d.appUpdates.map(x => x.title)).toEqual(['DSM', 'Synology apps']); expect(d.appChecked).toBeGreaterThan(0); expect(d.appUpdates[1]).toMatchObject({ count: 1, sub: 'Container Manager', right: '1 update', to: 'updates' });
     const u = viewData(i, 'updates', d).extra; expect(u.map(x => x.title)).toEqual(['OS', 'Apps']);
     expect(u[0].rows[0].title).toBe('DSM update available'); expect(u[1].rows[0]).toMatchObject({ title: 'Container Manager', sub: '24.0.2-1535 → 24.0.2-1543' });
   });

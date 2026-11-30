@@ -474,10 +474,11 @@ describe('Updates dashboard and widget', () => {
     const row = t => ({ id: t, title: t, right: 'update' });
     const cache = { d1: { data: { appUpdates: [row('Dockhand')] } }, d2: { error: "Can't connect", kind: 'network' }, sy: { data: { appUpdates: [] } }, un: { data: {} }, p: {} };
     const r = collectAppUpdates([d1, d2, sy, un], cache);
-    expect(r.pending).toBe(1); expect(r.groups.map(g => g.inst.id)).toEqual(['d1', 'd2']); expect(r.groups[1].rows).toEqual([]); expect(r.groups[1].error).toBe("Can't connect");
+    expect(r.pending).toBe(1); expect(r.groups.map(g => g.inst.id)).toEqual(['d1', 'd2', 'sy']); expect(r.groups.map(g => !!g.ok)).toEqual([false, false, true]); expect(r.groups[2].rows[0]).toMatchObject({ title: 'Up to date', pill: 'ok' }); expect(r.groups[1].rows).toEqual([]); expect(r.groups[1].error).toBe("Can't connect");
     expect(r.current.map(i => i.id)).toEqual(['sy']); expect(r.unchecked.map(i => i.id)).toEqual(['un']);
     expect(collectAppUpdates([d1], { d1: { data: { appUpdates: [{ id: 'a' }, { id: 'c', count: 16 }] } } }).pending).toBe(17);
-    expect(collectAppUpdates([d1], {}).loading).toBe(true); expect(collectAppUpdates([sy], { sy: { data: { appUpdates: [] } } })).toMatchObject({ pending: 0, groups: [], current: [expect.anything()] });
+    expect(collectAppUpdates([d1], {}).loading).toBe(true); expect(collectAppUpdates([sy], { sy: { data: { appUpdates: [] }, ts: 5 } })).toMatchObject({ pending: 0, groups: [{ ok: true, at: 5 }], current: [expect.anything()] });
+    expect(collectAppUpdates([sy], { sy: { data: { appUpdates: [], appChecked: 9 }, ts: 50 } }).groups[0].at).toBe(9);
   });
 });
 
