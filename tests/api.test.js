@@ -1,4 +1,4 @@
-import { volumeTone } from '../js/lib/api.js';
+import { volumeTone, usedText } from '../js/lib/api.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { loadInstance, act, cmpVer } from '../js/lib/api.js';
 import { viewData } from '../js/lib/views.js';
@@ -67,7 +67,7 @@ describe('synology', () => {
       return ok({ volumes: [{ id: 'volume_1', vol_path: '/volume1', status: 'attention', size: { total: '1000', used: '1000' } }, { id: 'volume_2', vol_path: '/volume2', status: 'normal', size: { total: '1000', used: '960' } }], disks: [] }); });
     vi.stubGlobal('fetch', f);
     const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'mon', pass: 'p' }));
-    expect(d.rows[0]).toMatchObject({ right: 'Needs attention', tone: 'warn', progressLabel: '100.00%', progressTone: 'bad' }); expect(d.rows[1]).toMatchObject({ progressLabel: '96%', progressTone: 'warn' }); expect(d.rows[1]).toMatchObject({ right: 'Normal', tone: 'ok' }); expect(d.rows[0].sub).toBe('0 B free of 1000 B');
+    expect(d.rows[0]).toMatchObject({ right: 'Needs attention', tone: 'warn', progressLabel: '100.00%', progressTone: 'bad' }); expect(d.rows[1]).toMatchObject({ progressLabel: '96.00%', progressTone: 'warn' }); expect(d.rows[1]).toMatchObject({ right: 'Normal', tone: 'ok' }); expect(d.rows[0].sub).toBe('0 B free of 1000 B');
     expect(d.health).toEqual([expect.objectContaining({ type: 'warning', message: expect.stringContaining('volume1: needs attention') })]); expect(d.badge).toBe(1);
   });
   it('bad password is an auth error', async () => {
@@ -115,6 +115,11 @@ describe('synology free space', () => {
   });
 });
 
+describe('volume percentage text', () => {
+  it('always has two decimals and rounds down', () => {
+    expect([[65, 100], [960, 1000], [9999, 10000], [99996, 100000], [1000, 1000], [0, 1000], [5, 0]].map(([u, t]) => usedText(u, t))).toEqual(['65.00%', '96.00%', '99.99%', '99.99%', '100.00%', '0.00%', '0.00%']);
+  });
+});
 describe('volume colour', () => {
   it('is green under 95, yellow from 95, red from 98, and never green when DSM flags attention', () => {
     expect([0, 50, 94.99].map(p => volumeTone(p))).toEqual(['ok', 'ok', 'ok']);

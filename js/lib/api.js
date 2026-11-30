@@ -61,7 +61,8 @@ const DSM_STATE = { attention: 'Needs attention', degraded: 'Degraded', crashed:
 // Percent used: whole numbers, but two decimals from 99% so a nearly full volume does not read as 100%.
 // Used space as a colour: green under 95%, yellow from 95%, red from 98%. DSM's own "attention" flag keeps it at least yellow.
 export const volumeTone = (p, attention) => (p >= 98 ? 'bad' : p >= 95 || attention ? 'warn' : 'ok');
-const usedText = (used, tot) => { const p = tot ? (used / tot) * 100 : 0; return (p >= 99 ? p.toFixed(2) : Math.round(p)) + '%'; };
+// Always two decimals, rounded down so a nearly full volume never reads 100.00%.
+export const usedText = (used, tot) => { const p = tot ? (used / tot) * 100 : 0; return (p >= 100 ? 100 : Math.floor(p * 100 + 1e-9) / 100).toFixed(2) + '%'; };
 // DSM updates. The check asks Synology's servers, so it is slow: keep each answer for an hour.
 const DSM_UPD = new Map();
 export const cmpVer = (a, b) => { const A = String(a || '').match(/\d+/g) || [], B = String(b || '').match(/\d+/g) || []; for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (+A[i] || 0) - (+B[i] || 0); if (d) return d < 0 ? -1 : 1; } return 0; };
