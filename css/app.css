@@ -167,3 +167,4 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 .chip.pill-ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}.chip.pill-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.chip.pill-bad{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
 .chip.pill-acc{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent-text)}
 .list.fscroll{max-height:440px;overflow-y:auto;padding-right:4px;margin-top:2px}.upd-slot:empty{display:none}.upd-slot{display:contents}
+.item .acts .btn.sm{min-width:64px;text-align:center;justify-content:center;box-sizing:border-box}
