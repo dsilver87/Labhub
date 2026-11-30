@@ -28,7 +28,7 @@ describe('nginx proxy manager', () => {
     const { d, f } = await run('nginx-proxy-manager', { '/api/tokens': { token: 'T' }, '/proxy-hosts': [{ id: 1, domain_names: ['a.example.com'], forward_scheme: 'http', forward_host: '10.0.0.2', forward_port: 80, enabled: 1, meta: { nginx_online: true } }, { id: 2, domain_names: ['b.example.com'], enabled: 1, meta: { nginx_online: false, nginx_err: 'bad' } }, { id: 3, domain_names: ['c.example.com'], enabled: 0, meta: {} }],
       '/certificates': [{ id: 9, nice_name: 'a.example.com', expires_on: soon, provider: 'letsencrypt' }], '/redirection-hosts': [], '/streams': [], '/dead-hosts': [] }, { user: 'me@x.com', pass: 'pw' });
     expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ identity: 'me@x.com', secret: 'pw' }); expect(f.mock.calls[1][1].headers.Authorization).toBe('Bearer T');
-    expect(d.rows.map(r => r.right)).toEqual(['error', 'disabled', 'ok']); expect(d.badge).toBe(1); expect(d.stats.map(s => s.v)).toEqual(['2/3', 1, 1, 1]);
+    expect(d.rows.map(r => r.right)).toEqual(['offline', 'disabled', 'online']); expect(d.rows.map(r => r.pill)).toEqual(['bad', 'off', 'ok']); expect(d.filter).toBe('hosts'); expect(d.badge).toBe(1); expect(d.stats.map(s => s.v)).toEqual(['2/3', 1, 1, 1]);
     expect(d.extra[0].rows[0].sub).toMatch(/expires in [45] d/); expect(d.health.map(h => h.source)).toEqual(['hosts', 'certificates']);
   });
   it('is an auth error when no token comes back', async () => { vi.stubGlobal('fetch', routed({ '/api/tokens': {} })); await expect(loadInstance(newInstance('nginx-proxy-manager', { url: 'http://n', user: 'a', pass: 'b' }))).rejects.toMatchObject({ kind: 'auth' }); });
@@ -237,6 +237,11 @@ describe('controls', () => {
     await expect(act(on('dockhand'), '1:c1', 'update')).rejects.toThrow('pull access denied');
     reply({ success: false, results: [{ success: false, error: 'x' }, { success: true }] });
     expect(await act(on('dockhand'), '1:a|a,1:b|b', 'update-many')).toBe('Updated 0, failed: a, b');
+  });
+  it('nginx proxy manager lists every host, not just ten', async () => {
+    const hosts = Array.from({ length: 16 }, (_, i) => ({ id: i, domain_names: ['h' + i + '.x'], enabled: 1, meta: { nginx_online: true } }));
+    const { d } = await run('nginx-proxy-manager', { '/api/tokens': { token: 'T' }, '/proxy-hosts': hosts, '/certificates': [], '/redirection-hosts': [], '/streams': [], '/dead-hosts': [] }, { user: 'u', pass: 'p' });
+    expect(d.rows.length).toBe(16);
   });
   it('tautulli terminate and prowlarr testall report', async () => {
     let f = vi.fn(async () => json({})); vi.stubGlobal('fetch', f); await act(on('tautulli'), 'sid1', 'terminate'); expect(f.mock.calls[0][0]).toContain('cmd=terminate_session&session_id=sid1');

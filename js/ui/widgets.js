@@ -1,4 +1,4 @@
-import { CHIPS, counts, stacksOf, applyFilter, normFilter } from '../lib/listfilter.js';
+import { CHIP_SETS, counts, stacksOf, applyFilter, normFilter } from '../lib/listfilter.js';
 import { h, icon, svg, posterURL } from './dom.js';
 import { label, openUrl, SERVICES } from '../lib/services.js';
 import { ago } from '../lib/format.js';
@@ -58,12 +58,13 @@ export function linkEl(inst, ctx, wid) {
 // The Dockhand container list: status chips, a name filter and a stack picker over a scrolling list.
 // Typing only redraws the list, so the box keeps focus through refreshes (the text is kept per widget).
 const FQ = new Map(), FT = new Map();
-function containerList(inst, x, ctx, wid, slot) {
+function containerList(inst, x, ctx, wid, slot, kind = 'containers') {
+  const CHIPS = CHIP_SETS[kind] || CHIP_SETS.containers, noun = kind === 'hosts' ? 'hosts' : 'containers';
   const saved = normFilter(ctx.settings.listFilter?.[wid]), all = x.rows, stacks = stacksOf(all), cnt = counts(all), f = { ...saved, q: FQ.get(wid) || '' };
   if (f.stack && !stacks.includes(f.stack)) f.stack = '';
   const save = () => ctx.setSetting('listFilter', { ...(ctx.settings.listFilter || {}), [wid]: { chip: f.chip, stack: f.stack } });
   const title = h('div', { class: 'lt' }), list = h('div', { class: 'list fscroll' });
-  const chips = h('span', { class: 'seg', role: 'group', 'aria-label': 'Show containers' });
+  const chips = h('span', { class: 'seg', role: 'group', 'aria-label': 'Show ' + noun });
   const drawChips = () => chips.replaceChildren(...CHIPS.filter(([k]) => k === 'all' || k === f.chip || cnt[k]).map(([k, t]) => h('button', { type: 'button', class: k === f.chip ? 'on' : '', 'aria-pressed': k === f.chip, onclick: () => { f.chip = k; save(); } }, `${t} ${cnt[k]}`)));
   const fill = () => {
     const rows = applyFilter(all, f), n = rows.filter(r => r.badge).length, plain = f.chip === 'all' && !f.q.trim() && !f.stack;
@@ -71,7 +72,7 @@ function containerList(inst, x, ctx, wid, slot) {
     list.replaceChildren(...(rows.length ? rows.map(r => rowEl(inst, r, ctx)) : [h('div', { class: 'foot-note' }, 'Nothing matches this filter.')]));
     slot.replaceChildren(...(ctx.editing || !n ? [] : [h('button', { class: 'btn sm', type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; if ((await ctx.act(inst, rows.filter(r => r.badge).map(r => `${r.id}|${r.title}`).join(','), 'update-many', `Update ${n} container${n === 1 ? '' : 's'}? Each pulls its new image and is recreated.`)) === false) b.disabled = false; } }, plain ? `Update all (${n})` : `Update ${n} shown`)]));
   };
-  const input = h('input', { class: 'field', type: 'search', placeholder: 'Filter containers', 'aria-label': 'Filter containers', autocomplete: 'off', spellcheck: 'false', value: f.q, oninput: e => { f.q = e.target.value; FQ.set(wid, f.q); FT.set(wid, Date.now()); fill(); } });
+  const input = h('input', { class: 'field', type: 'search', placeholder: 'Filter ' + noun, 'aria-label': 'Filter ' + noun, autocomplete: 'off', spellcheck: 'false', value: f.q, oninput: e => { f.q = e.target.value; FQ.set(wid, f.q); FT.set(wid, Date.now()); fill(); } });
   const sel = stacks.length > 1 ? h('select', { class: 'field', 'aria-label': 'Stack', onchange: e => { f.stack = e.target.value; save(); } }, [['', 'All stacks'], ...stacks.map(t => [t, t])].map(([v, t]) => h('option', { value: v, selected: v === f.stack ? true : null }, t))) : null;
   drawChips(); fill();
   if (Date.now() - (FT.get(wid) || 0) < 4000) setTimeout(() => { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }, 0);
@@ -91,10 +92,10 @@ export function widgetEl(inst, ctx0, view = null, wid = inst.id) {
     if (d.health?.length) body.push(healthEl(d.health));
     if (d.stats?.length) body.push(h('div', { class: 'stats' }, d.stats.map(s => h('div', { class: 'stat' }, h('div', { class: 'v tone-' + (s.tone || 'none') }, s.v), h('div', { class: 'k' }, s.k)))));
     const fl = d.filter || (d.extra || []).some(x => x.filter), slot = fl ? h('span', { class: 'upd-slot' }) : null;
-    if (d.filter && d.rows?.length) body.push(containerList(inst, { rows: d.rows, title: d.listTitle }, ctx, wid, slot));
+    if (d.filter && d.rows?.length) body.push(containerList(inst, { rows: d.rows, title: d.listTitle }, ctx, wid, slot, d.filter));
     else if (d.rows?.length) body.push(h('div', { class: 'list' }, d.listTitle ? h('div', { class: 'lt' }, d.listTitle) : null, d.rows.map(r => rowEl(inst, r, ctx))));
     else if (d.listTitle && !st.error) body.push(h('div', { class: 'foot-note' }, 'Nothing to show.'));
-    for (const x of d.extra || []) if (x.rows?.length) body.push(x.filter ? containerList(inst, x, ctx, wid, slot) : h('div', { class: 'list' }, h('div', { class: 'lt' }, x.title), x.rows.map(r => rowEl(inst, r, ctx))));
+    for (const x of d.extra || []) if (x.rows?.length) body.push(x.filter ? containerList(inst, x, ctx, wid, slot, x.filter) : h('div', { class: 'list' }, h('div', { class: 'lt' }, x.title), x.rows.map(r => rowEl(inst, r, ctx))));
     if (d.controls?.length) body.push(ghost(ctx, h('div', { class: 'acts ctl', role: 'group', 'aria-label': 'Controls' }, (fl ? d.controls.filter(c => c.key !== 'update-all') : d.controls).map(c => h('button', { class: 'btn sm' + (c.danger ? ' danger' : ''), onclick: async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, null, c.key, c.confirm)) === false) btn.disabled = false; } }, c.label)), slot)));
     if (d.foot) body.push(h('div', { class: 'foot-note' }, d.foot));
   } else if (!st.error) body.push(h('div', { class: 'state load' }, 'Loading…'));

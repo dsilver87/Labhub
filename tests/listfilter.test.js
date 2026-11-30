@@ -8,7 +8,7 @@ describe('container list filter', () => {
     expect(normFilter({ chip: 'updates', stack: 'servarr' })).toEqual({ chip: 'updates', stack: 'servarr' });
   });
   it('counts each status and lists the stacks', () => {
-    expect(counts(rows)).toEqual({ all: 4, updates: 2, warn: 1, bad: 1 });
+    expect(counts(rows)).toEqual({ all: 4, updates: 2, ok: 2, warn: 1, bad: 1, off: 0 });
     expect(stacksOf(rows)).toEqual(['authentik', 'servarr']);
   });
   it('filters by chip, text and stack together', () => {
@@ -20,5 +20,11 @@ describe('container list filter', () => {
     expect(applyFilter(rows, { chip: 'all', q: 'goauth' }).map(r => r.title)).toEqual(['authentik']);
     expect(applyFilter(rows, { stack: 'servarr', q: 'son' }).map(r => r.title)).toEqual(['sonarr']);
     expect(applyFilter(rows, { chip: 'bad', stack: 'servarr' })).toEqual([]);
+  });
+});
+describe('host list filter', () => {
+  it('filters proxy hosts by their status pill', () => {
+    const hosts = [{ title: 'a.x', sub: 'http://1', pill: 'ok' }, { title: 'b.x', sub: 'http://2', pill: 'bad' }, { title: 'c.x', sub: 'http://3', pill: 'off' }];
+    expect(applyFilter(hosts, { chip: 'off' }).map(r => r.title)).toEqual(['c.x']); expect(applyFilter(hosts, { chip: 'ok', q: 'http://1' }).length).toBe(1); expect(applyFilter(hosts, { chip: 'bad', q: 'a' })).toEqual([]);
   });
 });

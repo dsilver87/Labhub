@@ -12,7 +12,7 @@ export const SERVICES = {
   tautulli: { name: 'Tautulli', icon: 'tautulli.svg', color: '#d6a76b', port: 8181, auth: 'token', controls: true, widget: true, keyLabel: 'API key', hint: 'Settings → Web Interface → API key' },
   kavita:   { name: 'Kavita', icon: 'kavita.svg', color: '#4ac694', port: 5000, auth: 'apikey', widget: true, keyLabel: 'API key', hint: 'User settings → 3rd party clients → API key' },
   audiobookshelf: { name: 'Audiobookshelf', icon: 'audiobookshelf.svg', color: '#d6a76b', port: 13378, auth: 'bearer', widget: true, keyLabel: 'API token', hint: 'Settings → Users → your user → API token' },
-  grimmory: { name: 'Grimmory', icon: 'grimmory.svg', color: '#7aa2f7', port: 8095, auth: 'none', widget: false },
+  grimmory: { name: 'Grimmory', icon: 'grimmory.svg', color: '#7aa2f7', port: 6060, auth: 'none', widget: false },
   dockhand: { name: 'Dockhand', icon: 'dockhand.png', color: '#4fc3f7', port: 3000, auth: 'bearer', controls: true, widget: true, optionalKey: true, env: true, keyLabel: 'API token (dh_…)', hint: 'In Dockhand: Profile → API tokens, create one and paste it here (it starts with dh_). Needs Dockhand 1.0.26 or newer. Leave empty if authentication is turned off in Dockhand.' },
   'home-assistant': { name: 'Home Assistant', icon: 'home-assistant.svg', color: '#4fc3f7', port: 8123, auth: 'bearer', controls: true, widget: true, keyLabel: 'Long-lived access token', hint: 'Profile → Security → Long-lived access tokens', entities: true },
   proxmox:  { name: 'Proxmox', icon: 'proxmox.svg', color: '#fb923c', port: 8006, auth: 'pve', widget: true, keyLabel: 'API token', hint: 'Format: user@realm!tokenid=secret (Datacenter → Permissions → API Tokens, read-only role is enough)' },
