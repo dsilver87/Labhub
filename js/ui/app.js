@@ -94,7 +94,7 @@ async function route() {
   if (!parts.length) { cur = createDashboard(app); page = cur.el; title = 'Dashboard'; }
   else if (parts[0] === 'settings') { title = 'Settings'; page = h('div', { class: 'scroll' }, parts[1] && !SET_TABS.some(t => t[0] === parts[1]) ? instancePage(app, parts[1]) : generalPage(app, settingsList, parts[1])); }
   else if (parts[0] === 'diagnostics') { title = 'Diagnostics'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1])); }
-  else if (parts[0] === 'backup') { title = 'Backup'; page = h('div', { class: 'scroll' }, backupPage(app)); }
+  else if (parts[0] === 'backup') { title = 'Settings'; page = h('div', { class: 'scroll' }, backupPage(app)); }
   else if (parts[0] === 'guide') { title = 'User guide'; page = h('div', { class: 'scroll' }, guidePage(parts[1])); }
   else if (parts[0] === 'whats-new') { title = "What's new"; page = h('div', { class: 'scroll' }, whatsNewPage()); if (s.lastSeenVersion !== VERSION) { s.lastSeenVersion = VERSION; await saveState(app.state); document.querySelectorAll('.update-dot').forEach(e => e.classList.remove('update-dot', 'at-icon')); } }
   else if (parts[0] === 'about') { location.replace('#/'); openAbout(); return; }

@@ -154,7 +154,9 @@ function heightCard(app) {
     h('div', { class: 'sm muted', style: { margin: 0 } }, 'Short widgets grow to the minimum. Taller ones stop at the maximum and scroll inside. If they clash, the maximum wins. Set both to the same value for fixed-height widgets.'));
 }
 
-export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup']];
+export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['backup', 'Backup']];
+const tabHref = k => (k === 'backup' ? '#/backup' : '#/settings/' + k);
+const tabsEl = cur => h('nav', { class: 'tabs', 'aria-label': 'Settings sections' }, ...SET_TABS.map(([k, t]) => h('a', { href: tabHref(k), class: k === cur ? 'on' : '', 'aria-current': k === cur ? 'page' : null }, t)));
 export function generalPage(app, servicesCard, tab = 'services') {
   const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
   const styles = [['logo', 'Logo · original colours'], ['logo-cyan', 'Logo · cyan'], ['mono', 'Monogram · brand colours'], ['mono-cyan', 'Monogram · cyan']];
@@ -180,9 +182,10 @@ export function generalPage(app, servicesCard, tab = 'services') {
           onclick: async () => { s.serviceOrder = v; if (v === 'custom' && !s.customOrderSet) { app.state.popupOrder = orderedServices(app.state.instances, { serviceOrder: 'alpha' }).map(i => i.id); s.customOrderSet = true; } await save(); stay(); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))));
   const go = app.go, stay = () => go(location.hash || '#/settings');
   const cards = { services: () => [servicesCard(), layoutCard, hostsCard(app)], dashboards: () => [dashboardsCard(app), heightCard(app)], look: () => [appearance, behaviour], popup: () => [popupCard(app)] };
+  if (tab === 'backup') return backupPage(app);
   const cur = cards[tab] ? tab : 'services';
   return h('div', { class: 'page' }, h('h2', {}, 'Settings'),
-    h('nav', { class: 'tabs', 'aria-label': 'Settings sections' }, ...SET_TABS.map(([k, t]) => h('a', { href: '#/settings/' + k, class: k === cur ? 'on' : '', 'aria-current': k === cur ? 'page' : null }, t)), h('a', { href: '#/backup' }, 'Backup')),
+    tabsEl(cur),
     ...cards[cur]());
 }
 
@@ -330,5 +333,5 @@ export function backupPage(app) {
         app.state.settings = r.settings; app.state.instances = r.instances; app.state.layout = r.layout; app.state.dashboards = r.dashboards; app.state.popupOrder = r.popupOrder; await saveState(app.state); app.rebuild();
         imp.replaceChildren(msg('ok', `Imported ${r.added} service${r.added === 1 ? '' : 's'}.`), h('div', { class: 'btnrow', style: { marginTop: '8px' } }, h('button', { class: 'btn', onclick: async () => { const ok = await requestAccess(r.instances.flatMap(i => [i.url])); imp.append(msg(ok ? 'ok' : 'warn', ok ? 'Access granted to all service addresses.' : 'Some addresses were not granted.')); } }, 'Grant access to all')));
       } catch (e) { imp.replaceChildren(msg('bad', e.message)); } } }, 'Import backup')));
-  return h('div', { class: 'page' }, h('h2', {}, 'Backup'), exportCard, importCard);
+  return h('div', { class: 'page' }, h('h2', {}, 'Settings'), tabsEl('backup'), exportCard, importCard);
 }
