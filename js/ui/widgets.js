@@ -16,6 +16,10 @@ function barEl(row) {
   return row.progressLabel ? h('div', { class: 'barrow' }, bar, h('span', { class: 'bl tone-' + (row.progressTone || 'none') }, row.progressLabel)) : bar;
 }
 function rowEl(inst, row, ctx) {
+  // A gauge row (volume): name and status on one line, then the sub text, then a full-width bar, so a message never changes the bar.
+  if (row.progressLabel) return h('div', { class: 'item vol' }, h('div', { class: 'tx' },
+    h('div', { class: 'vtop' }, h('div', { class: 'ti', title: row.title }, row.title), row.right ? h('span', { class: 'chip pill pill-' + (row.tone || 'warn') }, row.right) : null),
+    row.sub ? h('div', { class: 'su' }, row.sub) : null, barEl(row)));
   const hasPoster = 'poster' in row || inst.type === 'seerr';
   const run = (a, id) => async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, id, a.key, a.confirm)) === false) btn.disabled = false; };
   const btns = row.actions ? h('div', { class: 'acts' }, row.actions.map(a => h('button', { class: 'btn sm' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), onclick: run(a, row.id) }, a.label))) : null;
