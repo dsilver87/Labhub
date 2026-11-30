@@ -188,7 +188,7 @@ export function updatesEl(sources, ctx, wid) {
   const size = ctx.layout.sizes[wid] || 'M', r = collectAppUpdates(sources, ctx.cache), ic = h('span', { class: 'icpair' }, svg('updates', 18));
   const names = list => list.map(label).join(', '), body = [];
   for (const g of r.groups) {
-    body.push(h('div', { class: 'lt', style: { margin: '10px 0 4px' } }, label(g.inst), g.at && !g.error ? h('span', { class: 'upd', style: { textTransform: 'none', letterSpacing: 0, marginLeft: '8px' } }, 'checked ' + ago(g.at)) : null));
+    body.push(h('div', { class: 'svchead' }, h('span', { class: 'svcname' }, label(g.inst)), g.at && !g.error ? h('span', { class: 'svcat' }, 'checked ' + ago(g.at)) : null));
     const rows = g.rows.map(x => {
       const el = rowEl(g.inst, x, ctx);
       if (x.to && ctx.goto && !ctx.editing) { const go = () => ctx.goto(g.inst, x.to); el.classList.add('clk'); el.setAttribute('role', 'link'); el.tabIndex = 0; el.title = 'Show the details'; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); }; }

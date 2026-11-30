@@ -184,3 +184,5 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 .addtiles .tile{height:56px;box-sizing:border-box}.addtiles .ticon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex:none}.addtiles .ticon .logo,.addtiles .ticon .mono-logo{flex:none}
 .addtiles .tname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .addtiles{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.svchead{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:16px 0 4px;padding-bottom:4px;border-bottom:1px solid var(--border)}.svchead:first-child{margin-top:6px}
+.svcname{font-size:14px;font-weight:600;color:var(--text)}.svcat{font-size:12px;color:var(--faint);margin-left:auto}
