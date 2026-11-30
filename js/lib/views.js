@@ -8,8 +8,8 @@ const extra0 = (key, label, controls = false) => ({ key, label, pick: d => ({ ro
 // Synology: one Updates widget with an OS section and an Apps section. A section is left out when its check is off or unreadable.
 export const synoUpdates = u => {
   const extra = [];
-  if (u?.os) extra.push({ title: 'OS', rows: [u.os.available ? { id: 'dsm-update', title: 'DSM update available', sub: u.os.version, right: 'update', tone: 'warn' } : { id: 'dsm-ok', title: 'DSM is up to date' }] });
-  if (u?.apps) extra.push({ title: 'Apps', rows: u.apps.length ? u.apps.map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', tone: 'warn' })) : [{ id: 'pkg-ok', title: 'All packages are up to date' }] });
+  if (u?.os) extra.push({ title: 'OS', rows: [u.os.available ? { id: 'dsm-update', title: 'DSM update available', sub: u.os.version, right: 'update', pill: 'warn' } : { id: 'dsm-ok', title: 'DSM is up to date' }] });
+  if (u?.apps) extra.push({ title: 'Apps', rows: u.apps.length ? u.apps.map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', pill: 'warn' })) : [{ id: 'pkg-ok', title: 'All packages are up to date' }] });
   return extra;
 };
 const updatesView = { key: 'updates', label: 'Updates', size: 'M', pick: d => { const extra = synoUpdates(d.updates); return { extra, foot: extra.length ? '' : 'Updates are turned off for this service, or the account cannot read them.' }; } };

@@ -272,7 +272,7 @@ const L = {
       listTitle: 'Continue listening', rows: items.slice(0, 6).map(i => ({ id: i.id, title: i.media?.metadata?.title || 'Untitled', sub: i.media?.metadata?.authorName || '', poster: `/api/items/${i.id}/cover`, posterAuth: 'Bearer ' + inst.key })) };
   },
   async dockhand(inst) {
-    const dhUpdates = (self, selfUpd, n, extra) => (self || n) ? [...(selfUpd ? [{ id: 'self', title: 'Dockhand', sub: 'New image available', right: 'update', pill: 'acc' }] : []), ...(n ? [countRow('containers', 'Containers', n, 'container', (extra[0]?.rows || []).filter(r => r.badge === 'update').map(r => r.title), 'containers')] : [])] : undefined;
+    const dhUpdates = (self, selfUpd, n, extra) => (self || n) ? [...(selfUpd ? [{ id: 'self', title: 'Dockhand', sub: 'New image available', right: 'update', pill: 'warn' }] : []), ...(n ? [countRow('containers', 'Containers', n, 'container', (extra[0]?.rows || []).filter(r => r.badge === 'update').map(r => r.title), 'containers')] : [])] : undefined;
     const b = base(inst), H = { Accept: 'application/json', ...(inst.key ? { Authorization: 'Bearer ' + inst.key } : {}) }, get = p => req(b + p, { headers: H });
     const list = v => (Array.isArray(v) ? v : Array.isArray(v?.containers) ? v.containers : Array.isArray(v?.data) ? v.data : []);
     const envs = inst.env ? [{ id: inst.env, name: 'Environment ' + inst.env }] : list(await get('/api/environments')).slice(0, 6);
@@ -383,7 +383,7 @@ const L = {
       const nOs = du?.available ? 1 : 0, nApp = (pk || []).length;
       const checked = du != null || pk != null;
       if (checked) stats.push({ k: 'Updates', v: nOs + nApp, tone: nOs + nApp ? 'warn' : undefined });
-      const appUpdates = !checked ? undefined : [...(du?.available ? [{ id: 'dsm', title: 'DSM', sub: du.version || 'Update available', right: 'update', pill: 'acc', to: 'updates' }] : []), ...(nApp ? [countRow('apps', 'Synology apps', nApp, 'package', pk.map(p => p.name), 'updates')] : [])];
+      const appUpdates = !checked ? undefined : [...(du?.available ? [{ id: 'dsm', title: 'DSM', sub: du.version || 'Update available', right: 'update', pill: 'warn', to: 'updates' }] : []), ...(nApp ? [countRow('apps', 'Synology apps', nApp, 'package', pk.map(p => p.name), 'updates')] : [])];
       return { badge: bad, stats, appUpdates, appChecked: dsmCheckedAt(inst.id), listTitle: rows.length ? 'Volumes' : '', rows, health, foot, updates: { os: du ? { available: !!du.available, version: du.version } : null, apps: pk } };
     } finally { req(`${b}/webapi/auth.cgi`, form({ api: 'SYNO.API.Auth', version: 3, method: 'logout', session: 'Core', _sid: sid })).catch(() => {}); }
   },
@@ -434,7 +434,7 @@ const L = {
     const health = [...bad.map(d => ({ source: 'devices', type: 'warning', message: `${nm(d)} is ${pretty(d.state)}` })), ...internet.health];
     return { badge: bad.length + (hasNet && !ok ? 1 : 0), listTitle: 'Devices', rows, health,
       stats: [{ k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }, { k: 'Clients', v: total }, { k: 'Internet', v: hasNet ? internet.stats[0].v : '–', tone: hasNet ? internet.stats[0].tone : undefined }, { k: 'Updates', v: upd, tone: upd ? 'warn' : undefined }],
-      appUpdates: D.filter(d => d.firmwareUpdatable).map(d => ({ id: d.id || d.macAddress, title: nm(d), sub: [d.model, 'firmware'].filter(Boolean).join(' · '), right: 'update', pill: 'acc' })), extra: [{ title: 'Clients', rows: clientRows }], clientStats: [{ k: 'Clients', v: total }, { k: 'Wired', v: wired }, { k: 'Wireless', v: wifi }], internet, network, foot: upd ? `${upd} firmware update${upd > 1 ? 's' : ''} available` : '' };
+      appUpdates: D.filter(d => d.firmwareUpdatable).map(d => ({ id: d.id || d.macAddress, title: nm(d), sub: [d.model, 'firmware'].filter(Boolean).join(' · '), right: 'update', pill: 'warn' })), extra: [{ title: 'Clients', rows: clientRows }], clientStats: [{ k: 'Clients', v: total }, { k: 'Wired', v: wired }, { k: 'Wireless', v: wifi }], internet, network, foot: upd ? `${upd} firmware update${upd > 1 ? 's' : ''} available` : '' };
   },
   async 'pi-hole'(inst) {
     const b = base(inst), v5 = !!(inst.key && !inst.pass);
@@ -478,7 +478,7 @@ export async function ping(inst) {
 const json = o => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
 // Returns a short message for the UI. Every action needs inst.controls to be on.
 // One collapsed row for a long list in the Updates widget: a count, a few names, and where it opens (`to` is a view of the same service).
-export const countRow = (id, title, n, noun, names, to) => ({ id, title, count: n, sub: n ? [names.slice(0, 3).join(', '), names.length > 3 ? `+${names.length - 3} more` : ''].filter(Boolean).join(' ') || `${n} ${noun}${n === 1 ? '' : 's'}` : '', right: `${n} update${n === 1 ? '' : 's'}`, pill: 'acc', to });
+export const countRow = (id, title, n, noun, names, to) => ({ id, title, count: n, sub: n ? [names.slice(0, 3).join(', '), names.length > 3 ? `+${names.length - 3} more` : ''].filter(Boolean).join(' ') || `${n} ${noun}${n === 1 ? '' : 's'}` : '', right: `${n} update${n === 1 ? '' : 's'}`, pill: 'warn', to });
 // Pull the newest image and recreate one container, keeping its configuration. Dockhand's own Update all uses this
 // call: the single-container update endpoint only recreates from the image already on the host unless told to repull.
 async function dockhandUpdate(b, H, env, cid) {

@@ -179,7 +179,7 @@ export function collectAppUpdates(sources, cache) {
     if (!st.data && !st.error) { loading = true; continue; }
     if (list?.length) { pending += list.reduce((n, x) => n + (x.count || 1), 0); groups.push({ inst, rows: list, error: st.error || '', kind: st.kind, at }); }
     else if (st.error) groups.push({ inst, rows: [], error: st.error, kind: st.kind, at });
-    else if (list) { current.push(inst); ok.push({ inst, rows: [{ id: 'ok', title: 'Up to date', right: 'up to date', pill: 'ok' }], error: '', ok: true, at }); }
+    else if (list) { current.push(inst); ok.push({ inst, rows: [{ id: 'ok', title: inst.type === 'unifi' ? 'All devices up to date' : 'Up to date', right: 'up to date', pill: 'ok' }], error: '', ok: true, at }); }
     else unchecked.push(inst);
   }
   return { groups: [...groups, ...ok], current, unchecked, pending, loading };
