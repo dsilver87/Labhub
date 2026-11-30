@@ -1,4 +1,4 @@
-import { relDay, pad, dateISO, rate, bytes, eta, pct, b64 } from './format.js';
+import { relDay, pad, dateISO, rate, bytes, bytes2, eta, pct, b64 } from './format.js';
 import { SERVICES, hasWidget } from './services.js';
 import { demoData } from './demo.js';
 import { shapeOf, cleanPath } from './diag.js';
@@ -50,6 +50,8 @@ const s2 = n => pad(n);
 // DSM's login error codes, in words you can act on.
 const DSM_STATE = { attention: 'Needs attention', degraded: 'Degraded', crashed: 'Crashed', failed: 'Failed', background: 'Checking', repairing: 'Repairing', expanding: 'Expanding' };
 
+// Percent used: whole numbers, but two decimals from 99% so a nearly full volume does not read as 100%.
+const usedText = (used, tot) => { const p = tot ? (used / tot) * 100 : 0; return (p >= 99 ? p.toFixed(2) : Math.round(p)) + '%'; };
 // DSM updates. The check asks Synology's servers, so it is slow: keep each answer for an hour.
 const DSM_UPD = new Map();
 export const cmpVer = (a, b) => { const A = String(a || '').match(/\d+/g) || [], B = String(b || '').match(/\d+/g) || []; for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (+A[i] || 0) - (+B[i] || 0); if (d) return d < 0 ? -1 : 1; } return 0; };
@@ -329,10 +331,11 @@ const L = {
       const up = String(S.up_time ?? ''); let upSec = NaN;
       if (/^\d+:\d+:\d+$/.test(up)) { const [h, mi, s] = up.split(':').map(Number); upSec = h * 3600 + mi * 60 + s; } else if (/^\d+$/.test(up)) upSec = +up;
       const days = Number.isFinite(upSec) ? (upSec >= 86400 ? Math.floor(upSec / 86400) + 'd ' + Math.floor((upSec % 86400) / 3600) + 'h' : eta(upSec)) : '–';
-      const rows = (O.volumes || []).map(v => { const tot = +v.size?.total || 0, used = +v.size?.used || 0; return { id: v.id, title: (v.vol_path || v.id || 'Volume').replace('/', ''), sub: `${bytes(used)} of ${bytes(tot)} used`, ...(v.status === 'normal' ? { right: pct(used, tot) + '%', ...(pct(used, tot) >= 95 ? { tone: 'warn' } : {}) } : { right: DSM_STATE[v.status] || String(v.status), tone: ['crashed', 'failed', 'deleting'].includes(v.status) ? 'bad' : 'warn' }), progress: pct(used, tot) }; });
+      const rows = (O.volumes || []).map(v => { const tot = +v.size?.total || 0, used = +v.size?.used || 0; return { id: v.id, title: (v.vol_path || v.id || 'Volume').replace('/', ''), sub: `${bytes2(Math.max(0, tot - used))} free of ${bytes2(tot)}`, ...(v.status === 'normal' ? { right: usedText(used, tot), ...(pct(used, tot) >= 95 ? { tone: 'warn' } : {}) } : { right: DSM_STATE[v.status] || String(v.status), tone: ['crashed', 'failed', 'deleting'].includes(v.status) ? 'bad' : 'warn' }), progress: pct(used, tot) }; });
       const bad = (O.volumes || []).filter(v => v.status && v.status !== 'normal').length + (O.disks || []).filter(d => d.status && !['normal', 'initialized'].includes(d.status)).length;
       const stats = [{ k: 'CPU', v: cpu == null ? '–' : Math.round(cpu) + '%' }, { k: 'RAM', v: ram == null ? '–' : Math.round(ram) + '%' }, { k: 'Temp', v: maxT > 0 ? maxT + ' °C' : '–', tone: S.temperature_warning ? 'warn' : undefined }, { k: 'Uptime', v: days }];
-      const foot = [S.model, S.firmware_ver, bad ? bad + ' storage issue' + (bad > 1 ? 's' : '') : null].filter(Boolean).join(' · ');
+      const free = (O.volumes || []).reduce((a, v) => a + Math.max(0, (+v.size?.total || 0) - (+v.size?.used || 0)), 0), anyVol = (O.volumes || []).length > 0;
+      const foot = [S.model, S.firmware_ver, anyVol ? bytes2(free) + ' free' : null, bad ? bad + ' storage issue' + (bad > 1 ? 's' : '') : null].filter(Boolean).join(' · ');
       const label = s => DSM_STATE[s] || String(s), vname = v => (v.vol_path || v.id || 'Volume').replace('/', '');
       const health = [...(O.volumes || []).filter(v => v.status && v.status !== 'normal').map(v => ({ source: 'storage', type: ['crashed', 'failed'].includes(v.status) ? 'error' : 'warning', message: `${vname(v)}: ${label(v.status).toLowerCase()}. Check Storage Manager in DSM` })),
         ...(O.disks || []).filter(d => d.status && !['normal', 'initialized'].includes(d.status)).map(d => ({ source: 'storage', type: 'warning', message: `${d.name || d.id || 'Disk'}: ${label(d.status).toLowerCase()}` }))];

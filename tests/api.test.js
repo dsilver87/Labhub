@@ -51,7 +51,7 @@ describe('synology', () => {
     const f = mkFetch(); vi.stubGlobal('fetch', f);
     const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'mon', pass: 'p w' }));
     expect(f.mock.calls[0][0]).not.toContain('p%20w'); expect(f.mock.calls[0][1].body).toContain('passwd=p+w');
-    expect(d.stats.map(s => s.v)).toEqual(['9%', '38%', '44 °C', '42d 0h']); expect(d.rows[0].progress).toBe(65); expect(d.foot).toBe('DS923+ · DSM 7.2');
+    expect(d.stats.map(s => s.v)).toEqual(['9%', '38%', '44 °C', '42d 0h']); expect(d.rows[0].progress).toBe(65); expect(d.rows[0].sub).toBe('350 B free of 1000 B'); expect(d.foot).toBe('DS923+ · DSM 7.2 · 350 B free');
     await new Promise(r => setTimeout(r, 0)); expect(f.mock.calls.at(-1)[1].body).toContain('method=logout');
   });
   it('explains DSM login errors', async () => {
@@ -66,7 +66,7 @@ describe('synology', () => {
       return ok({ volumes: [{ id: 'volume_1', vol_path: '/volume1', status: 'attention', size: { total: '1000', used: '1000' } }, { id: 'volume_2', vol_path: '/volume2', status: 'normal', size: { total: '1000', used: '960' } }], disks: [] }); });
     vi.stubGlobal('fetch', f);
     const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'mon', pass: 'p' }));
-    expect(d.rows[0]).toMatchObject({ right: 'Needs attention', tone: 'warn' }); expect(d.rows[1]).toMatchObject({ right: '96%', tone: 'warn' });
+    expect(d.rows[0]).toMatchObject({ right: 'Needs attention', tone: 'warn' }); expect(d.rows[1]).toMatchObject({ right: '96%', tone: 'warn' }); expect(d.rows[0].sub).toBe('0 B free of 1000 B');
     expect(d.health).toEqual([expect.objectContaining({ type: 'warning', message: expect.stringContaining('volume1: needs attention') })]); expect(d.badge).toBe(1);
   });
   it('bad password is an auth error', async () => {
@@ -99,5 +99,17 @@ describe('synology updates', () => {
     expect(none.updates).toEqual({ os: null, apps: null }); expect(none.stats).toHaveLength(4);
     vi.stubGlobal('fetch', vi.fn(async (u, o) => { const q = new URLSearchParams(o.body), api = q.get('api'); return api === 'SYNO.API.Auth' ? json({ success: true, data: { sid: 'S' } }) : api === 'SYNO.Core.System' ? json({ success: true, data: { model: 'X' } }) : json({ success: false, error: { code: 105 } }); }));
     const q = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p' })); expect(q.extra).toBeUndefined();
+  });
+});
+
+describe('synology free space', () => {
+  it('shows free space to two decimals and does not round a nearly full volume up to 100%', async () => {
+    const TB = 1024 ** 4, GB = 1024 ** 3, tot = 20.9 * TB, free = 85.44 * GB;
+    vi.stubGlobal('fetch', vi.fn(async (u, o) => { const q = new URLSearchParams(o.body), api = q.get('api'), ok = d => json({ success: true, data: d });
+      if (api === 'SYNO.API.Auth') return ok({ sid: 'S' }); if (api === 'SYNO.Core.System') return ok({ model: 'DS918+' });
+      if (api === 'SYNO.Storage.CGI.Storage') return ok({ volumes: [{ id: 'volume_1', vol_path: '/volume1', status: 'normal', size: { total: String(tot), used: String(tot - free) } }], disks: [] });
+      return ok({}); }));
+    const d = await loadInstance(newInstance('synology-dsm', { url: 'http://nas:5000', user: 'm', pass: 'p', updates: [] }));
+    expect(d.rows[0].sub).toBe('85.44 GB free of 20.90 TB'); expect(d.rows[0].right).toBe('99.60%'); expect(d.rows[0].tone).toBe('warn'); expect(d.foot).toBe('DS918+ · 85.44 GB free');
   });
 });

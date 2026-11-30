@@ -1,5 +1,12 @@
 export const pad = n => String(n).padStart(2, '0');
 export function dateISO(d = new Date()) { d = new Date(d); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+// Like bytes() but always two decimals above bytes, for sizes where the exact figure matters (free space on a volume).
+export function bytes2(n) {
+  if (!Number.isFinite(n)) return '–';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? Math.round(n) : n.toFixed(2)) + ' ' + u[i];
+}
 export function bytes(n) {
   if (!Number.isFinite(n)) return '–';
   const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
