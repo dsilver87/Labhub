@@ -116,7 +116,7 @@ export function instancePage(app, id) {
       reconcile(app.state);
       await saveState(app.state); app.rebuild(); app.go('#/settings');
     } }, 'Save');
-    const btns = h('div', { class: 'btnrow' }, save, test, creating && !existing ? h('button', { class: 'btn', type: 'button', onclick: () => app.go('#/settings') }, 'Cancel') : null, h('button', { class: 'btn', onclick: () => app.go('#/settings/new') }, 'Add another service'),
+    const btns = h('div', { class: 'btnrow' }, save, test, h('button', { class: 'btn', type: 'button', onclick: () => { if (existing && JSON.stringify(inst) !== JSON.stringify(existing) && !confirm('Discard your changes?')) return; if (existing && history.length > 1) history.back(); else app.go('#/settings'); } }, 'Cancel'), h('button', { class: 'btn', onclick: () => app.go('#/settings/new') }, 'Add another service'),
       !creating || app.state.instances.some(x => x.id === inst.id) ? h('button', { class: 'btn danger', onclick: async () => { if (!confirm(`Delete ${label(inst)}?`)) return; app.state.instances = app.state.instances.filter(x => x.id !== inst.id); reconcile(app.state); await saveState(app.state); app.rebuild(); app.go('#/settings'); } }, 'Delete') : null);
     out.append(h('div', { class: 'card' }, h('h3', {}, creating && !existing ? 'New ' + svc.name : label(inst)), svc.auth !== 'none' ? h('a', { class: 'sm', href: '#/guide/' + inst.type, target: '_blank', rel: 'noopener', style: { display: 'inline-block', marginBottom: '8px' } }, 'Where to find this in the guide ↗') : null, grid, status, btns),
       app.state.instances.some(x => x.id === inst.id) && SERVICES[inst.type].widget ? h('p', { class: 'sm' }, h('a', { href: '#/diagnostics/' + inst.id }, 'Run full diagnostics for this service →')) : '',

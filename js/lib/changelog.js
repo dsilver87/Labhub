@@ -1,5 +1,6 @@
-export const VERSION = '0.41.0';
+export const VERSION = '0.42.0';
 export const CHANGELOG = [
+  { version: '0.42.0', date: '2026-11-30', title: 'Cancel on the service form', items: ['The form for an existing service now has a Cancel button. It goes back to where you came from (the dashboard if you opened it from a widget\'s cog, Settings if you opened it from the list) and asks before discarding unsaved changes.'] },
   { version: '0.41.0', date: '2026-11-30', title: 'Synology Updates widget', items: ['The Synology widget no longer lists updates, so it stays compact. Its stats row shows separate OS updates and App updates counts when something is pending.', 'New Synology · Updates widget (add it from Add widget): an OS section with the DSM version available, and an Apps section listing every package with its old and new version. It says when everything is up to date.'] },
   { version: '0.40.0', date: '2026-11-30', title: 'Even widget rows', items: ['Widgets in the same row now match the height of the tallest one, so a row of small widgets lines up. The Updated line stays at the bottom of each widget.'] },
   { version: '0.39.0', date: '2026-11-30', title: 'UniFi setup fixes', items: ['The UniFi key hint and the guide now point to Network → Integrations → Create New API Key. The old path (Settings → Control Plane) was wrong.', 'New UniFi services default to HTTPS, which UniFi OS needs. HTTP could never connect.'] },
