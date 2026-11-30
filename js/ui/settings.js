@@ -7,7 +7,7 @@ import { loadInstance, requestAccess, ApiError } from '../lib/api.js';
 import { buildBackup, applyBackup, backupFileName } from '../lib/backup.js';
 import { LIB_ICONS, iconSrc } from '../lib/icons.js';
 import { groupedLists } from './groups.js';
-import { PRESETS, GROUPS, autoGroup, groupOf, setPreset, isPresetShown } from '../lib/presets.js';
+import { PRESETS, GROUPS, autoGroup, groupOf, setPreset, isPresetShown, typesByGroup } from '../lib/presets.js';
 import { allShown, dashboardList } from '../lib/views.js';
 import { MODES, MIN_PRESETS, MAX_PRESETS, MIN_PX, MAX_PX } from '../lib/heights.js';
 import { applyTheme } from '../lib/theme.js';
@@ -25,7 +25,8 @@ export function instancePage(app, id) {
   const wrap = h('div', { class: 'page' });
   if (isNew && !inst) {
     wrap.append(h('h2', {}, 'Add a service'), h('p', { class: 'muted' }, 'Pick the type. You can add as many instances of each as you like.'),
-      h('div', { class: 'tiles' }, TYPE_ORDER.map(t => h('button', { class: 'tile', style: { cursor: 'pointer', textAlign: 'left' }, onclick: () => { inst = newInstance(t, { widget: SERVICES[t].widget, url: '', port: String(SERVICES[t].port || '') }); wrap.replaceChildren(...form(true)); } }, icon({ type: t }, app.state.settings.iconStyle, 24), h('span', {}, SERVICES[t].name)))));
+      ...typesByGroup(TYPE_ORDER, SERVICES).flatMap(g => [h('h3', { class: 'lt', style: { margin: '18px 0 0' } }, g.name),
+        h('div', { class: 'tiles addtiles' }, g.types.map(t => h('button', { class: 'tile', title: SERVICES[t].name, style: { cursor: 'pointer', textAlign: 'left' }, onclick: () => { inst = newInstance(t, { widget: SERVICES[t].widget, url: '', port: String(SERVICES[t].port || '') }); wrap.replaceChildren(...form(true)); } }, h('span', { class: 'ticon' }, icon({ type: t }, app.state.settings.iconStyle, 28)), h('span', { class: 'tname' }, SERVICES[t].name))))]));
     wrap.append(h('div', { class: 'btnrow', style: { marginTop: '12px' } }, h('button', { class: 'btn', type: 'button', onclick: () => app.go('#/settings') }, 'Cancel')));
     return wrap;
   }

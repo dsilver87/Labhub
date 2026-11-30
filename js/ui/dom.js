@@ -27,6 +27,8 @@ export function icon(inst, style = 'logo', size = 20) {
   const src = iconSrc(inst.icon) || (svc.icon ? 'services/' + svc.icon : null);
   if (style.startsWith('logo') && src)
     return h('img', { class: 'logo' + (cyan ? ' cyan' : ''), src, width: size, height: size, alt: '' });
+  // A custom link with no name yet (the type picker) gets a link symbol; named ones keep their initials so they stay distinguishable.
+  if (inst.type === 'custom' && !inst.name && !inst.icon) return h('span', { class: 'mono-logo', style: { width: size + 'px', height: size + 'px', background: cyan ? 'var(--accent)' : svc.color, color: cyan ? 'var(--on-accent)' : '#14171c' } }, svg('link', Math.round(size * 0.7)));
   return h('span', { class: 'mono-logo', style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * 0.45) + 'px', background: cyan ? 'var(--accent)' : svc.color, color: cyan ? 'var(--on-accent)' : '#14171c' } }, monogram(inst));
 }
 const svgs = {
@@ -34,6 +36,7 @@ const svgs = {
   grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
   chev: '<path d="M6 9l6 6 6-6"/>',
   searchadd: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   updates: '<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>',
   download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',

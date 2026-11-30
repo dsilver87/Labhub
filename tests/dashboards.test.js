@@ -483,3 +483,14 @@ describe('Updates dashboard and widget', () => {
 
 import { DEFAULT_SETTINGS as DS2 } from '../js/lib/store.js';
 describe('service counts setting', () => { it('is on by default', () => { expect(DS2.showCounts).toBe(true); }); });
+
+import { typesByGroup as tbg } from '../js/lib/presets.js';
+import { SERVICES as SV, TYPE_ORDER as TO } from '../js/lib/services.js';
+describe('Add a service grouping', () => {
+  const g = tbg(TO, SV);
+  it('uses the sidebar groups in order, A to Z inside each, with every type once and Custom link under Other', () => {
+    expect(g.map(x => x.key)).toEqual(['media', 'infra', 'downloads', 'other']);
+    for (const x of g) { const names = x.types.map(t => SV[t].name); expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b))); }
+    expect(g.flatMap(x => x.types).sort()).toEqual([...TO].sort()); expect(g.at(-1).types).toContain('custom');
+  });
+});

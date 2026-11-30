@@ -16,6 +16,10 @@ export const PRESETS = [
 export const GROUPS = [{ key: 'media', name: 'Media' }, { key: 'infra', name: 'Infrastructure' }, { key: 'downloads', name: 'Acquire' }, { key: 'other', name: 'Other' }];
 export const autoGroup = type => PRESETS.find(p => p.types.includes(type))?.key || null;
 export const groupOf = inst => autoGroup(inst.type) || (GROUPS.some(g => g.key === inst.group) ? inst.group : 'other');
+// Service types for the Add a service page: the sidebar groups in order, each A to Z by name. Custom link sits under Other.
+export function typesByGroup(types, services) {
+  return GROUPS.map(g => ({ ...g, types: types.filter(t => groupOf({ type: t }) === g.key).sort((a, b) => services[a].name.localeCompare(services[b].name)) })).filter(g => g.types.length);
+}
 export function groupServices(instances) {
   return GROUPS.map(g => ({ ...g, items: instances.filter(i => groupOf(i) === g.key) })).filter(g => g.items.length);
 }
