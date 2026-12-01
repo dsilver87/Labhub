@@ -13,6 +13,8 @@ import { ago } from '../lib/format.js';
 import { isStale } from '../lib/diag.js';
 import { widgetItems, defaultSizes, needsData, itemTitle, allLayout, dashLayout, allShown, fallbackDash } from '../lib/views.js';
 
+// Briefly outline a widget you were sent to.
+const flash = el => { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); };
 export function createDashboard(app) {
   const root = h('div', { class: 'scroll' });
   const search = createSearch(searchEnv(app));
@@ -56,7 +58,7 @@ export function createDashboard(app) {
     // Open the details behind a count row: on this dashboard if the widget is here, else on the Updates dashboard, else the service's own page.
     goto: (inst, view) => {
       const wid = view ? `${inst.id}#${view}` : inst.id, el = root.querySelector(`[data-id="${CSS.escape(wid)}"]`), up = (app.state.dashboards || []).find(d => d.preset === 'updates' && !d.hidden);
-      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); flash(el); return; }
       if (up) { app.scrollTo = wid; app.switchDash(up.id); return; }
       const u = openUrl(inst); if (u) { if (app.state.settings.openInNewTab) window.open(u, '_blank', 'noopener'); else location.href = u; }
     },
@@ -134,7 +136,7 @@ export function createDashboard(app) {
     if (lk.length && !editing && !dsh) frag.push(h('div', { class: 'tiles' }, lk.map(i => h('a', { class: 'tile', href: openUrl(i) || '#', target: app.state.settings.openInNewTab ? '_blank' : '_self', rel: 'noopener' }, icon(i, app.state.settings.iconStyle, 24), h('span', {}, label(i))))));
     const keep = search.el.contains(document.activeElement) ? document.activeElement : null;
     root.replaceChildren(...frag); sizeGrid(grid, lay); sync(); search.refresh(); keep?.focus();
-    if (app.scrollTo) { const wid = app.scrollTo; app.scrollTo = null; root.querySelector(`[data-id="${CSS.escape(wid)}"]`)?.scrollIntoView({ block: 'start' }); }
+    if (app.scrollTo) { const wid = app.scrollTo; app.scrollTo = null; const t = root.querySelector(`[data-id="${CSS.escape(wid)}"]`); if (t) { t.scrollIntoView({ block: 'start' }); flash(t); } }
   }
   function addTray(lay, d) {
     const pk = presetOf(d)?.key, missing = items().filter(i => !lay.order.includes(i.id) && (!pk || fitsPreset(i, pk))), dz = defaultSizes(app.instances());

@@ -5,6 +5,7 @@ import { ago } from '../lib/format.js';
 import { SIZES } from '../lib/layout.js';
 import { errLabel, sentence } from '../lib/status.js';
 import { viewData, itemTitle, UPDATES_TITLE } from '../lib/views.js';
+import { UPDATE_VIEW } from '../lib/presets.js';
 
 function poster(inst, row, st) {
   const el = h('div', { class: 'poster', 'aria-hidden': 'true' }, (row.title || '?')[0]);
@@ -188,11 +189,12 @@ export function updatesEl(sources, ctx, wid) {
   const size = ctx.layout.sizes[wid] || 'M', r = collectAppUpdates(sources, ctx.cache), ic = h('span', { class: 'icpair' }, svg('updates', 18));
   const names = list => list.map(label).join(', '), body = [];
   for (const g of r.groups) {
-    body.push(h('div', { class: 'svchead' }, h('span', { class: 'svcname' }, label(g.inst)), g.at && !g.error ? h('span', { class: 'svcat' }, 'checked ' + ago(g.at)) : null));
+    const view = UPDATE_VIEW[g.inst.type], nm = h('span', { class: 'svcname' }, label(g.inst));
+    // The service name is the link to its own Updates widget (rows are plain text).
+    if (view && ctx.goto && !ctx.editing) { const go = () => ctx.goto(g.inst, view); nm.classList.add('clk'); nm.setAttribute('role', 'link'); nm.tabIndex = 0; nm.title = `Show ${label(g.inst)} updates`; nm.onclick = go; nm.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; }
+    body.push(h('div', { class: 'svchead' }, nm, g.at && !g.error ? h('span', { class: 'svcat' }, 'checked ' + ago(g.at)) : null));
     const rows = g.rows.map(x => {
-      const el = rowEl(g.inst, x, ctx);
-      if (x.to && ctx.goto && !ctx.editing) { const go = () => ctx.goto(g.inst, x.to); el.classList.add('clk'); el.setAttribute('role', 'link'); el.tabIndex = 0; el.title = 'Show the details'; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); }; }
-      return el;
+      return rowEl(g.inst, x, ctx);
     });
     if (g.error) rows.push(rowEl(g.inst, { id: 'err', title: sentence(g.error), sub: g.rows.length ? 'showing the last result' : "couldn't check", right: errLabel(g.kind), pill: 'bad' }, ctx));
     body.push(h('div', { class: 'list' }, rows));
