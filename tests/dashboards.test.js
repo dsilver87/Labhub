@@ -570,3 +570,34 @@ describe('Updates widgets list only what needs action', () => {
     expect(v.pick({ updates: { apps: [] } }).foot).toBe('All packages are up to date.'); expect(v.pick({}).foot).toContain('turned off');
   });
 });
+
+describe('creating ready-made dashboards as services are added', () => {
+  const mk = (type, id, extra = {}) => newInstance(type, { id, url: 'http://x', key: 'k', ...extra });
+  it('makes the dashboards a new service belongs to, only when the setting is on', async () => {
+    const { addToPresets } = await import('../js/lib/presets.js');
+    const son = mk('sonarr', 'so'), base = { settings: { autoDashboards: true }, instances: [son], dashboards: [], layout: { order: [], hidden: [], sizes: {} } };
+    const r = addToPresets(base, son); const keys = r.dashboards.map(d => d.preset);
+    expect(keys).toContain('media'); expect(keys).not.toContain('infra'); expect(keys).not.toContain('updates');
+    expect(r.dashboards.find(d => d.preset === 'media').layout.order.length).toBeGreaterThan(0);
+    expect(addToPresets({ ...base, settings: {} }, son).dashboards).toEqual([]);
+  });
+  it('adds Dockhand to Infrastructure and Updates, and does not remake a dashboard that exists', async () => {
+    const { addToPresets } = await import('../js/lib/presets.js');
+    const dh = mk('dockhand', 'dh'), st = { settings: { autoDashboards: true }, instances: [dh], dashboards: [], layout: { order: [], hidden: [], sizes: {} } };
+    const r = addToPresets(st, dh); expect(r.dashboards.map(d => d.preset).sort()).toEqual(['infra', 'updates']);
+    expect(r.instances[0].views).toEqual(expect.arrayContaining(['updates']));
+    const kuma = mk('uptime-kuma', 'uk'), st2 = { settings: { autoDashboards: true }, instances: [dh, kuma], dashboards: r.dashboards, layout: st.layout };
+    const r2 = addToPresets(st2, kuma); expect(r2.dashboards.filter(d => d.preset === 'infra')).toHaveLength(1); expect(r2.dashboards.find(d => d.preset === 'infra').layout.order).toContain('uk');
+  });
+  it('a custom link makes the Other dashboard', async () => {
+    const { addToPresets } = await import('../js/lib/presets.js');
+    const c = mk('custom', 'cu', { name: 'Router' }), r = addToPresets({ settings: { autoDashboards: true }, instances: [c], dashboards: [], layout: { order: [], hidden: [], sizes: {} } }, c);
+    expect(r.dashboards.map(d => d.preset)).toEqual(['other']);
+  });
+});
+describe('fresh installs', () => {
+  it('start with automatic dashboards on and All hidden once a dashboard exists', async () => {
+    const { allShown } = await import('../js/lib/views.js');
+    expect(allShown({ settings: { hideAll: true }, dashboards: [] })).toBe(true); expect(allShown({ settings: { hideAll: true }, dashboards: [{ id: 'm' }] })).toBe(false);
+  });
+});

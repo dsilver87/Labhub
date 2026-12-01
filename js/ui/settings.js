@@ -283,6 +283,9 @@ function dashboardsCard(app) {
         if (!v && !others) { alert('Switch on another dashboard first, so there is one left to open.'); draw(); return; }
         app.state.settings.hideAll = !v; await saveState(app.state); draw(); app.rebuild(false);
       }, ['Show', 'Hide'], 'All dashboard'));
+    const autoRow = h('div', { class: 'item', style: { padding: '6px 0' } }, h('span', { style: { width: '20px' } }),
+      h('div', { class: 'tx' }, h('div', { class: 'ti' }, 'Create dashboards as I add services'), h('div', { class: 'su wrap' }, 'Adding a service makes the ready-made dashboard it belongs to (Media, Infrastructure, Acquire, Updates or Other) if you do not have it yet, so it has somewhere to show. New installs start with this on and All hidden.')),
+      toggle(!!app.state.settings.autoDashboards, async v => { app.state.settings.autoDashboards = v; await saveState(app.state); draw(); }, ['On', 'Off'], 'Create dashboards as I add services'));
     const openOn = () => {
       const opts = [['last', 'Last used'], ...dashboardList(app.state, app.instances()).map(d => [d.id, d.name])], cur = opts.some(o => o[0] === app.state.settings.openOn) ? app.state.settings.openOn : 'last';
       return h('div', { class: 'item', style: { padding: '6px 0', gap: '8px' } }, h('div', { class: 'tx' }, h('div', { class: 'ti' }, 'Open on'), h('div', { class: 'su wrap' }, 'The dashboard Labhub starts on in a new tab. If it is hidden or deleted, the first one in the sidebar is used.')),
@@ -295,7 +298,7 @@ function dashboardsCard(app) {
         if (r.error) { alert(r.error); draw(); return; }
         app.state.dashboards = r.dashboards; app.state.instances = r.instances; reconcile(app.state); await saveState(app.state); draw(); app.rebuild(false);
       }, ['Show', 'Hide'], p.name + ' dashboard')));
-    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm primary', type: 'button', onclick: newDashboard }, '+ New dashboard'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. A ready-made dashboard has Reset to preset in its Edit layout if you want its default layout back. Add your own with the + beside Dashboards in the sidebar.'), openOn(), h('div', { class: 'list' }, allRow, ...rows));
+    card.replaceChildren(h('div', { class: 'btnrow', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', { style: { margin: 0 } }, 'Dashboards'), h('span', { class: 'btnrow' }, h('button', { class: 'btn sm primary', type: 'button', onclick: newDashboard }, '+ New dashboard'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(true) }, 'Show all'), h('button', { class: 'btn sm', type: 'button', onclick: () => bulk(false) }, 'Hide all'))), h('div', { class: 'sm muted', style: { margin: 0 } }, 'Switch on a ready-made dashboard. Show fills it with your matching services; Hide removes it from the sidebar and popup but keeps its layout. Show all and Hide all apply to the ready-made ones. A ready-made dashboard has Reset to preset in its Edit layout if you want its default layout back. Add your own with the + beside Dashboards in the sidebar.'), openOn(), autoRow, h('div', { class: 'list' }, allRow, ...rows));
   };
   draw(); return card;
 }

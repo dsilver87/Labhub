@@ -111,7 +111,8 @@ const getKey = async () => { const s = sess(); return s ? (await s.get('lockKey'
 const setKey = async k => { const s = sess(); if (s) { if (k) await s.set({ lockKey: k }); else await s.remove('lockKey'); } else memKey = k || ''; };
 export async function loadState() {
   const raw = (await storage.get('state')) || {};
-  const settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
+  // A brand-new install starts without the All dashboard in the way: the ready-made dashboards are made as services are added, and All is hidden once one exists.
+  const settings = { ...DEFAULT_SETTINGS, ...(raw.settings ? {} : { autoDashboards: true, hideAll: true }), ...(raw.settings || {}) };
   let instances = raw.instances || [], lock = raw.lock || null, locked = false;
   if (lock) {
     try { const k = await getKey(); if (!k || !raw.secrets) throw 0; instances = mergeSecrets(instances, await unseal(k, raw.secrets)); }

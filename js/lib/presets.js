@@ -91,6 +91,19 @@ export function addToPresets(st, inst) {
     return { ...d, layout: dashLayout({ ...d.layout, order: [...(d.layout?.order || []), ...fresh], sizes }, withNew) };
   });
   if (mine.length) instances = st.instances.map(i => i.id === inst.id ? { ...i, views } : i);
+  // With Settings -> Dashboards -> "Create dashboards as I add services" on, a ready-made dashboard the new service belongs to is made when it does not exist yet.
+  if (st.settings?.autoDashboards) {
+    let cur = { ...st, dashboards, instances };
+    for (const preset of PRESETS) {
+      if (cur.dashboards.some(d => d.preset === preset.key)) continue;
+      const withNew = withPresetViews(preset.key, cur.instances), me = withNew.find(i => i.id === inst.id);
+      const base = presetLayout(preset, withPresetViews(preset.key, others)), full = presetLayout(preset, withNew);
+      if (!full.order.some(id => !base.order.includes(id))) continue;
+      const r = setPreset(cur, preset.key, true); if (r.error) break;
+      cur = { ...cur, dashboards: r.dashboards, instances: r.instances };
+    }
+    return { dashboards: cur.dashboards, instances: cur.instances };
+  }
   return { dashboards, instances };
 }
 // Rebuild a ready-made dashboard's layout from its preset using the current services; never mutates its inputs.
