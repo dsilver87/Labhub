@@ -1,5 +1,6 @@
-export const VERSION = '0.66.0';
+export const VERSION = '0.66.1';
 export const CHANGELOG = [
+  { version: '0.66.1', date: '2026-12-01', title: 'Help label', items: ['The ? button at the bottom of the sidebar now reads Help, next to Settings. The version number moved from the footer into the Help menu.'] },
   { version: '0.66.0', date: '2026-12-01', title: 'Help menu and What\'s new', items: ['The Settings button at the bottom of the sidebar now opens Settings directly. A new ? button beside it opens a small Help menu with What\'s new, User guide and About, and carries the dot when there is a version you have not seen.','What\'s new is redesigned: the sidebar becomes a small Help menu with Back to Labhub, each version is a card with its title and date, the installed one is marked, and versions older than the latest five are behind a Show older versions button.'] },
   { version: '0.65.1', date: '2026-12-01', title: 'Centred pages', items: ['Settings and the other pages are centred again, a little wider than before, so there is no empty strip on one side.'] },
   { version: '0.65.0', date: '2026-12-01', title: 'Settings in the sidebar', items: ['Settings now works like the user guide: opening it turns the sidebar into the Settings menu (Services, Dashboards, Look and feel, Toolbar popup, Diagnostics, Backup) with Back to Labhub at the top, and the heading bar reads Settings · Services. The second Settings heading and the row of tabs inside the page are gone, and the page content sits against the sidebar instead of floating in the middle.'] },
