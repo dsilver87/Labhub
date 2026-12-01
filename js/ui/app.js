@@ -89,7 +89,7 @@ function svcBlocks(list) {
       ...(folded ? [] : g.items.map(rowOf))];
   });
 }
-// Bottom of the sidebar: Settings goes straight to Settings, and the ? button opens a small Help menu (What's new, User guide, About).
+// Bottom of the sidebar: Settings goes straight to Settings, and the ? button opens a small Help menu (What's new, User guide, About; the guide is a real link, so Ctrl-click opens it in a new tab).
 function footButtons() {
   const seen = app.state.settings.lastSeenVersion === VERSION;
   const menu = h('div', { class: 'menu up', role: 'menu' });
@@ -98,7 +98,7 @@ function footButtons() {
   const set = h('a', { class: 'srow set', href: '#/settings', 'aria-label': 'Settings', title: 'Settings' }, svg('cog', 18), h('span', { class: 'lbl' }, 'Settings'));
   return h('div', { class: 'footbtns' }, set, help);
 }
-const helpItems = (item, seen) => [item("What's new", () => app.go('#/whats-new'), !seen), item('User guide', () => window.open('guide.html', '_blank', 'noopener')), item('About', openAbout)];
+const helpItems = (item, seen) => [item("What's new", () => app.go('#/whats-new'), !seen), h('a', { role: 'menuitem', class: 'ddlink', href: 'guide.html' }, 'User guide'), item('About', openAbout)];
 function build() {
   const s = app.state.settings;
   applyTheme(s.theme);

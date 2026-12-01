@@ -1,5 +1,6 @@
-export const VERSION = '0.66.2';
+export const VERSION = '0.66.3';
 export const CHANGELOG = [
+  { version: '0.66.3', date: '2026-12-01', title: 'Guide and older versions', items: ['The User guide in the Help menu now opens in the same tab, so Back to Labhub brings you home; Ctrl-click or middle-click still opens it in a new tab.','On What\'s new, Show older versions becomes Hide older versions, which folds them away again.'] },
   { version: '0.66.2', date: '2026-12-01', title: 'What\'s new sidebar', items: ['What\'s new now has a sidebar with just Back to Labhub, like the guide and Settings do for their own pages. The Help button at the bottom is highlighted while you are on it.'] },
   { version: '0.66.1', date: '2026-12-01', title: 'Help label', items: ['The ? button at the bottom of the sidebar now reads Help, next to Settings. The version number moved from the footer into the Help menu.'] },
   { version: '0.66.0', date: '2026-12-01', title: 'Help menu and What\'s new', items: ['The Settings button at the bottom of the sidebar now opens Settings directly. A new ? button beside it opens a small Help menu with What\'s new, User guide and About, and carries the dot when there is a version you have not seen.','What\'s new is redesigned: the sidebar becomes a small Help menu with Back to Labhub, each version is a card with its title and date, the installed one is marked, and versions older than the latest five are behind a Show older versions button.'] },
