@@ -60,7 +60,8 @@ export function widgetItems(instances) {
 }
 export const layoutIds = instances => widgetItems(instances).map(i => i.id);
 export const defaultSizes = instances => Object.fromEntries(widgetItems(instances).filter(i => i.link || (i.view && findView(i.inst.type, i.view)?.size)).map(i => [i.id, i.link ? 'S' : findView(i.inst.type, i.view).size]));
-export const needsData = inst => hasWidget(inst) && (inst.widget || (inst.views || []).length > 0);
+// Every widget a service offers can be added from a dashboard, so any service with widgets needs its data loaded, whatever the old Overview flag says.
+export const needsData = inst => hasWidget(inst);
 // The data a given view shows. Overview (null) is everything.
 export function viewData(inst, view, d) {
   if (!view || !d) return d;

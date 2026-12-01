@@ -23,7 +23,7 @@ describe('views', () => {
   });
   it('titles, ids and fetch need', () => {
     expect(itemTitle(s, 'queue', 'Sonarr')).toBe('Sonarr · Queue'); expect(itemTitle(s, null, 'Sonarr')).toBe('Sonarr'); expect(parseItem('s1#queue')).toEqual({ inst: 's1', view: 'queue' }); expect(parseItem('s1')).toEqual({ inst: 's1', view: null });
-    expect(needsData(n)).toBe(true); expect(needsData(newInstance('sonarr', { widget: false }))).toBe(false); expect(needsData(g)).toBe(false);
+    expect(needsData(n)).toBe(true); expect(needsData(newInstance('sonarr', { widget: false }))).toBe(true); expect(needsData(g)).toBe(false);
   });
   it('sanitise keeps only valid views for the type', () => {
     expect(sanitiseInstance({ type: 'sonarr', views: ['queue', 'streams', 5] }).views).toEqual(['queue']); expect(sanitiseInstance({ type: 'pi-hole', views: ['stats'] }).views).toEqual(['stats']); expect(sanitiseInstance({ type: 'sonarr' }).views).toEqual([]);
