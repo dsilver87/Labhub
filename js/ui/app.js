@@ -54,25 +54,20 @@ function settingsKey() {
   if (a !== 'settings') return '';
   return SET_TABS.some(t => t[0] === b) ? b : 'services';
 }
+const dg = node => h('span', { class: 'dg', style: { width: '20px', display: 'inline-flex', justifyContent: 'center' } }, node);
+const backRow = () => h('a', { class: 'row', href: '#/', title: 'Back to Labhub' }, dg('←'), h('span', { class: 'nm' }, 'Back to Labhub'));
 function settingsRows(key) {
-  const dg = node => h('span', { class: 'dg', style: { width: '20px', display: 'inline-flex', justifyContent: 'center' } }, node);
-  return [h('a', { class: 'row', href: '#/', title: 'Back to Labhub' }, dg('←'), h('span', { class: 'nm' }, 'Back to Labhub')),
+  return [backRow(),
     h('div', { class: 'sepline' }), h('div', { class: 'sec' }, 'Settings'),
     ...SET_TABS.map(([k, t]) => h('a', { class: 'row' + (k === key ? ' active' : ''), href: tabHref(k), title: t, 'aria-current': k === key ? 'page' : null }, dg(svg(SET_ICON[k], 16)), h('span', { class: 'nm' }, t)))];
 }
-function helpRows() {
-  const dg = node => h('span', { class: 'dg', style: { width: '20px', display: 'inline-flex', justifyContent: 'center' } }, node);
-  return [h('a', { class: 'row', href: '#/', title: 'Back to Labhub' }, dg('←'), h('span', { class: 'nm' }, 'Back to Labhub')),
-    h('div', { class: 'sepline' }), h('div', { class: 'sec' }, 'Help'),
-    h('a', { class: 'row active', href: '#/whats-new', title: "What's new", 'aria-current': 'page' }, dg(svg('updates', 16)), h('span', { class: 'nm' }, "What's new")),
-    h('a', { class: 'row', href: 'guide.html', target: '_blank', rel: 'noopener', title: 'User guide' }, dg(svg('panel', 16)), h('span', { class: 'nm' }, 'User guide')),
-    h('button', { type: 'button', class: 'row', title: 'About', onclick: openAbout }, dg(svg('help', 16)), h('span', { class: 'nm' }, 'About'))];
-}
 function drawSide() {
   if (!sideList) return;
-  const sk = settingsKey(), onHelp = location.hash.replace(/^#/, '').split('/').filter(Boolean)[0] === 'whats-new';
+  const sk = settingsKey(), onNew = location.hash.replace(/^#/, '').split('/').filter(Boolean)[0] === 'whats-new';
   document.querySelector('.foot .set')?.classList.toggle('on', !!sk);
-  if (onHelp) { sideList.setAttribute('aria-label', 'Help'); sideList.replaceChildren(...helpRows()); return; }
+  document.querySelector('.foot .helpbtn')?.classList.toggle('on', onNew);
+  // Pages that are not dashboards swap the sidebar for Back to Labhub (plus their own navigation, if they have any).
+  if (onNew) { sideList.setAttribute('aria-label', 'Back'); sideList.replaceChildren(backRow()); return; }
   if (sk) { sideList.setAttribute('aria-label', 'Settings sections'); sideList.replaceChildren(...settingsRows(sk)); return; }
   sideList.setAttribute('aria-label', 'Services');
   const list = orderedServices(eff(), app.state.settings, app.state.popupOrder);
