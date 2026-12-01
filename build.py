@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds dist/chrome (Chrome + Edge) and dist/firefox, plus zips. Usage: python3 build.py"""
 import json, shutil, os, zipfile
-FILES = ['app.html', 'guide.html', 'popup.html', 'css', 'js', 'icons', 'services', 'licenses', 'NOTICE.md']
+FILES = ['app.html', 'guide.html', 'popup.html', 'css', 'js', 'icons', 'services', 'licenses', 'NOTICE.md', 'LICENSE']
 m0 = json.load(open('manifest.json')); v = m0['version']
 shutil.rmtree('dist', ignore_errors=True)
 for target in ('chrome', 'firefox'):

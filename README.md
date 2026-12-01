@@ -2,6 +2,14 @@
 
 Chrome, Edge and Firefox extension (Manifest V3) that replaces the new tab with a dashboard for a self-hosted stack, plus a toolbar popup. Widgets show live data from your services. Everything runs in the browser: there is no server, no account and no analytics.
 
+![Media dashboard](docs/media.png)
+
+![Infrastructure dashboard](docs/infra.png)
+
+![Updates dashboard](docs/updates.png)
+
+Screenshots use the built-in demo data.
+
 ## What it does
 
 - **Dashboards and widgets.** An All dashboard, ready-made Media, Acquire, Infrastructure and Other dashboards, and your own. Every service offers several widgets that you place, size (S, M, L, XL), reorder and hide in Edit layout.
@@ -39,3 +47,7 @@ Plain ES modules, no build step. Logic lives in `js/lib/` with vitest tests in `
 ## Releases
 
 Add the changelog entry for the new version at the top of `js/lib/changelog.js`, commit and push, then `git tag v<version> && git push origin v<version>`. The Release workflow (`.github/workflows/release.yml`) runs the same checks as `dev/release.py`, builds both zips and publishes a GitHub release with them attached and the changelog entry as its notes.
+
+## Licence
+
+Labhub is released under the MIT licence (`LICENSE`). Bundled icons keep their own licences (`NOTICE.md`, `licenses/`).
