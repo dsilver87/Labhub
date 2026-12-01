@@ -29,7 +29,7 @@ export const VIEWS = {
     // Containers: the full list with Restart / Stop. Updates are handled in the Updates view, so they are not offered here.
     { key: 'containers', label: 'Containers', pick: d => ({ rows: (d.extra?.[0]?.rows || []).map(r => r.actions ? { ...r, actions: r.actions.filter(a => a.key !== 'update') } : r), listTitle: 'Containers', filter: 'containers' }) },
     // Updates: only containers with a newer image, each with Update, plus Check for updates and Update all. No Restart or Stop.
-    { key: 'updates', label: 'Updates', size: 'M', pick: d => { const rows = (d.extra?.[0]?.rows || []).filter(r => r.badge === 'update').map(r => ({ ...r, badge: undefined, right: '', pill: undefined, actions: r.actions?.filter(a => a.key === 'update') })); // every row here has an update, so no badge or status pill return { rows, listTitle: 'Updates', controls: d.controls, foot: rows.length ? '' : 'All containers are up to date.' }; } },
+    { key: 'updates', label: 'Updates', size: 'M', pick: d => { const rows = (d.extra?.[0]?.rows || []).filter(r => r.badge === 'update').map(r => ({ ...r, badge: undefined, right: '', pill: undefined, actions: r.actions?.filter(a => a.key === 'update') })); return { rows, listTitle: 'Updates', controls: d.controls, foot: rows.length ? '' : 'All containers are up to date.' }; } },
     stats, updatesAll],
   proxmox: [main('nodes', 'Nodes'), stats], 'synology-dsm': [main('volumes', 'Volumes'), stats, updatesView, updatesAll],
   audiobookshelf: [main('list', 'Continue listening'), stats], kavita: [main('list', 'Recently added'), stats], grimmory: [main('list', 'Recently added'), { key: 'series', label: 'Series', pick: d => ({ rows: d.extra?.[0]?.rows || [], listTitle: 'Series', filter: 'series' }) }, stats],
