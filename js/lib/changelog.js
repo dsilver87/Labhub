@@ -1,5 +1,6 @@
-export const VERSION = '0.66.7';
+export const VERSION = '0.67.0';
 export const CHANGELOG = [
+  { version: '0.67.0', date: '2026-12-01', title: 'Seerr posters, Reset heights', items: ['Seerr posters now fall back to TMDB when your Seerr server\'s image address cannot be read, so the Search and add results and the Requests widget show posters again.','Edit layout has a Reset heights button (with a count) when you have dragged any widget to a set height. It clears them all so widgets return to their natural height.','The Firefox add-on ID is now dsilver87@gmail.com. Firefox treats this as a different add-on, so settings in an installed Firefox copy start fresh: export a backup first and import it after.'] },
   { version: '0.66.7', date: '2026-12-01', title: 'Find in the guide', items: ['The User guide sidebar now has the Find box too (Ctrl K or / also work). Choosing a result opens it in Labhub.'] },
   { version: '0.66.6', date: '2026-12-01', title: 'Guide footer', items: ['The User guide sidebar now has the same Settings and Help buttons as the rest of Labhub, with Help highlighted, in place of the bare version number (the version is in the Help menu).'] },
   { version: '0.66.5', date: '2026-12-01', title: 'Help menu styling', items: ['User guide in the Help menu now looks like the other entries (it was blue and slightly out of line).'] },

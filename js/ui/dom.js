@@ -60,6 +60,12 @@ export async function posterURL(inst, p) {
   const full = inst.url.replace(/\/+$/, '') + p.path;
   if (posterCache.has(full)) return posterCache.get(full);
   const job = (async () => {
+    try { return await fetched(); } catch (e) {
+      // Seerr's own image proxy is not always reachable (image caching off, a reverse proxy, a newer path rule). The poster is a public TMDB image, so fall back to TMDB directly.
+      const m = /^\/imageproxy\/tmdb(\/.+)$/.exec(p.path); if (m) return 'https://image.tmdb.org' + m[1]; throw e;
+    }
+  })();
+  async function fetched() {
     const cache = typeof caches !== 'undefined' ? await caches.open('hd-posters') : null;
     let r = cache && await cache.match(full);
     if (!r) {
@@ -68,7 +74,7 @@ export async function posterURL(inst, p) {
       if (cache) await cache.put(full, r.clone());
     }
     return URL.createObjectURL(await r.blob());
-  })();
+  }
   posterCache.set(full, job); job.catch(() => posterCache.delete(full));
   return job;
 }

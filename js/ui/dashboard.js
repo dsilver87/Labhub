@@ -82,6 +82,7 @@ export function createDashboard(app) {
         const r = resetPreset(app.state, d); app.state.instances = r.instances; d.layout = r.layout; reconcile(app.state); editing = false; draft = null; await saveState(app.state); app.rebuild(false); render(); refreshAll();
       } }, 'Reset to preset')
         : h('button', { class: 'btn', onclick: () => { draft = d ? dashLayout({ order: draft.order }, app.instances()) : norm(L.emptyLayout()); render(); } }, 'Reset layout'),
+      Object.keys(draft.heights || {}).length ? h('button', { class: 'btn', title: 'Clear every height you set by dragging, so widgets go back to their natural height', onclick: () => { draft = { ...draft, heights: {} }; render(); } }, `Reset heights (${Object.keys(draft.heights).length})`) : null,
       h('button', { class: 'btn', onclick: () => { editing = false; draft = null; render(); } }, 'Cancel'),
       h('button', { class: 'btn primary', onclick: async () => { if (d) d.layout = draft; else app.state.layout = draft; editing = false; draft = null; await saveState(app.state); render(); } }, 'Done')].filter(Boolean));
     else {
