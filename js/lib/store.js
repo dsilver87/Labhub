@@ -4,6 +4,7 @@ import { validIcon } from './icons.js';
 import { emptyLayout } from './layout.js';
 import { PRESET_KEYS } from './presets.js';
 import { allLayout, dashLayout, viewKeys } from './views.js';
+import { newLock, keyFor, seal, open as unseal, stripSecrets, collectSecrets, mergeSecrets } from './lock.js';
 const hasChrome = typeof chrome !== 'undefined' && chrome.storage?.local;
 export const storage = {
   async get(key) {
@@ -102,15 +103,57 @@ export function reconcile(st) {
   st.dashboards = sanitiseDashboards(st.dashboards, st.instances);
   return st;
 }
+// The unlock key lives in session storage (memory only). Without it (tests, a plain web page) it is held in this module.
+let memKey = '';
+const sess = () => (hasChrome && chrome.storage.session ? chrome.storage.session : null);
+const getKey = async () => { const s = sess(); return s ? (await s.get('lockKey')).lockKey || '' : memKey; };
+const setKey = async k => { const s = sess(); if (s) { if (k) await s.set({ lockKey: k }); else await s.remove('lockKey'); } else memKey = k || ''; };
 export async function loadState() {
   const raw = (await storage.get('state')) || {};
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
-  const instances = raw.instances || [];
-  return reconcile({ settings, instances, layout: raw.layout || emptyLayout(), dashboards: raw.dashboards || [], popupOrder: raw.popupOrder || [] });
+  let instances = raw.instances || [], lock = raw.lock || null, locked = false;
+  if (lock) {
+    try { const k = await getKey(); if (!k || !raw.secrets) throw 0; instances = mergeSecrets(instances, await unseal(k, raw.secrets)); }
+    catch { locked = true; instances = mergeSecrets(instances, {}); }
+  }
+  const st = reconcile({ settings, instances, layout: raw.layout || emptyLayout(), dashboards: raw.dashboards || [], popupOrder: raw.popupOrder || [] });
+  st.lock = lock; st.locked = locked;
+  return st;
 }
 export async function saveState(st) {
   try { localStorage.setItem('hd-theme', st.settings.theme); } catch {}
-  await storage.set('state', { settings: st.settings, instances: st.instances, layout: st.layout, dashboards: st.dashboards || [], popupOrder: st.popupOrder || [] });
+  const out = { settings: st.settings, instances: st.instances, layout: st.layout, dashboards: st.dashboards || [], popupOrder: st.popupOrder || [] };
+  if (st.lock) {
+    out.lock = st.lock; out.instances = stripSecrets(st.instances);
+    if (st.locked) out.secrets = (await storage.get('state'))?.secrets; // locked: the credentials in memory are blank, so keep the stored ones
+    else { const k = await getKey(); if (!k) throw new Error('Labhub is locked'); out.secrets = await seal(k, collectSecrets(st.instances)); }
+  }
+  await storage.set('state', out);
+}
+// Passphrase lock. Enabling encrypts the saved credentials; unlocking keeps the key in memory for this browser session.
+export async function enableLock(st, pass) {
+  const { lock, key } = await newLock(pass);
+  st.lock = lock; st.locked = false; await setKey(key); await saveState(st);
+}
+export async function unlockWith(pass) {
+  const raw = (await storage.get('state')) || {}, key = await keyFor(pass, raw.lock);
+  if (!key) return false;
+  try { await unseal(key, raw.secrets); } catch { return false; }
+  await setKey(key); return true;
+}
+export async function lockNow() { await setKey(''); }
+export async function disableLock(st, pass) {
+  if (!(await keyFor(pass, st.lock))) throw new Error('Wrong passphrase');
+  st.lock = null; await setKey(''); await saveState(st);
+}
+export async function changeLock(st, oldPass, newPass) {
+  if (!(await keyFor(oldPass, st.lock))) throw new Error('Wrong passphrase');
+  await enableLock(st, newPass);
+}
+// Forgotten passphrase: drop the lock and the credentials it protected. Services, layout and dashboards stay; keys and passwords must be entered again.
+export async function resetLock() {
+  const raw = (await storage.get('state')) || {};
+  await setKey(''); await storage.set('state', { ...raw, lock: undefined, secrets: undefined, instances: mergeSecrets(raw.instances || [], {}) });
 }
 export const getCache = async () => (await storage.get('cache')) || {};
 export const setCache = c => storage.set('cache', c);

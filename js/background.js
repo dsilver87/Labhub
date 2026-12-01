@@ -4,6 +4,8 @@ import { appIconPath } from './lib/appicon.js';
 const api = typeof browser !== 'undefined' ? browser : chrome;
 async function poll() {
   const st = await loadState();
+  const act = api.action || api.browserAction;
+  if (st.locked) { act.setBadgeText({ text: '' }); return; } // credentials are locked until the passphrase is entered
   let total = 0;
   for (const inst of st.instances) {
     if (!inst.badge || !hasWidget(inst)) continue;
@@ -11,7 +13,6 @@ async function poll() {
     try { const d = await loadInstance(inst, { demo: st.settings.demo }); await putCache(inst.id, { ts: Date.now(), data: d }); total += d?.badge || 0; }
     catch (e) { await putCache(inst.id, { ...prev, error: e.message, kind: e.kind, ts: prev.ts }); total += prev.data?.badge || 0; }
   }
-  const act = api.action || api.browserAction;
   act.setBadgeText({ text: total > 0 ? String(total > 99 ? '99+' : total) : '' });
   act.setBadgeBackgroundColor({ color: '#0891b2' });
 }
@@ -31,4 +32,4 @@ api.commands?.onCommand.addListener(async c => { // focus Labhub if it's already
 api.runtime.onInstalled.addListener(start);
 api.runtime.onStartup.addListener(start);
 api.alarms.onAlarm.addListener(a => { if (a.name === 'poll') poll(); });
-api.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.state) { setToolbarIcon(c.state.newValue?.settings); poll(); } });
+api.storage.onChanged.addListener((c, area) => { if (area === 'session' && c.lockKey) poll(); if (area === 'local' && c.state) { setToolbarIcon(c.state.newValue?.settings); poll(); } });

@@ -8,6 +8,7 @@ import { createDashboard } from './dashboard.js';
 import { presetOf, groupServices } from '../lib/presets.js';
 import { allShown, fallbackDash, startDash } from '../lib/views.js';
 import { createJump, isMac } from './jump.js';
+import { unlockScreen } from './unlock.js';
 import { applyTheme } from '../lib/theme.js';
 import { instancePage, generalPage, backupPage, SET_TABS, tabHref } from './settings.js';
 import { installA11y } from './a11y.js';
@@ -148,4 +149,4 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); jump?.toggle(); }
   else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/input|textarea|select/i.test(document.activeElement?.tagName)) { e.preventDefault(); jump?.open(); }
 });
-(async () => { app.state = await loadState(); { const o = startDash(app.state); if (o) app.state.settings.lastDash = o; } setAppIcon(app.state.settings); build(); refreshAppIcons(); installA11y(); })();
+(async () => { app.state = await loadState(); setAppIcon(app.state.settings); applyTheme(app.state.settings.theme); if (app.state.locked) { unlockScreen(document.getElementById('app'), () => location.reload()); installA11y(); return; } { const o = startDash(app.state); if (o) app.state.settings.lastDash = o; } setAppIcon(app.state.settings); build(); refreshAppIcons(); installA11y(); })();

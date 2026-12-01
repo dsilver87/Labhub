@@ -11,6 +11,7 @@ import { errLabel, sentence } from '../lib/status.js';
 const api = typeof browser !== 'undefined' ? browser : chrome;
 (async () => {
   const st = await loadState(); applyTheme(st.settings.theme);
+  if (st.locked) { document.getElementById('app').append(h('div', { class: 'hdr', style: { height: '44px' } }, h('h1', { style: { fontSize: '14px' } }, 'Labhub')), h('div', { class: 'scroll' }, h('p', { class: 'muted' }, 'Labhub is locked. Open it to enter your passphrase.'), h('button', { class: 'btn primary', style: { width: '100%', justifyContent: 'center' }, onclick: () => { api.tabs.create({ url: api.runtime.getURL('app.html') }); window.close(); } }, 'Open Labhub'))); return; }
   const cache = await getCache(), demo = st.settings.demo && !st.instances.length;
   const list = demo ? DEMO_INSTANCES : st.instances, shown = orderedServices(list, st.settings, st.popupOrder).filter(i => i.popup !== false);
   const d = i => demo ? demoData(i) : cache[i.id]?.data;

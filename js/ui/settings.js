@@ -1,6 +1,6 @@
 import { h, clear, icon, svg, toggle } from './dom.js';
 import { SERVICES, TYPE_ORDER, label, hasWidget } from '../lib/services.js';
-import { newInstance, sanitiseInstance, saveState, reconcile, orderedServices, applyHosts, buildUrl, hostSuggestions, MAX_HOSTS, MAX_DASHBOARDS, uid, cleanPath } from '../lib/store.js';
+import { newInstance, sanitiseInstance, saveState, reconcile, orderedServices, applyHosts, buildUrl, hostSuggestions, MAX_HOSTS, MAX_DASHBOARDS, uid, cleanPath, enableLock, lockNow, disableLock, changeLock } from '../lib/store.js';
 import * as L from '../lib/layout.js';
 import { pinnedKeys } from '../lib/search.js';
 import { loadInstance, requestAccess, ApiError } from '../lib/api.js';
@@ -155,7 +155,7 @@ function heightCard(app) {
     h('div', { class: 'sm muted', style: { margin: 0 } }, 'Short widgets grow to the minimum. Taller ones stop at the maximum and scroll inside. If they clash, the maximum wins. Set both to the same value for fixed-height widgets.'));
 }
 
-export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['diagnostics', 'Diagnostics'], ['backup', 'Backup']];
+export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['diagnostics', 'Diagnostics'], ['backup', 'Backup and lock']];
 export const tabHref = k => (k === 'backup' ? '#/backup' : k === 'diagnostics' ? '#/diagnostics' : '#/settings/' + k);
 export function generalPage(app, servicesCard, tab = 'services') {
   const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
@@ -332,5 +332,39 @@ export function backupPage(app) {
         app.state.settings = r.settings; app.state.instances = r.instances; app.state.layout = r.layout; app.state.dashboards = r.dashboards; app.state.popupOrder = r.popupOrder; await saveState(app.state); app.rebuild();
         imp.replaceChildren(msg('ok', `Imported ${r.added} service${r.added === 1 ? '' : 's'}.`), h('div', { class: 'btnrow', style: { marginTop: '8px' } }, h('button', { class: 'btn', onclick: async () => { const ok = await requestAccess(r.instances.flatMap(i => [i.url])); imp.append(msg(ok ? 'ok' : 'warn', ok ? 'Access granted to all service addresses.' : 'Some addresses were not granted.')); } }, 'Grant access to all')));
       } catch (e) { imp.replaceChildren(msg('bad', e.message)); } } }, 'Import backup')));
-  return h('div', { class: 'page' }, exportCard, importCard);
+  return h('div', { class: 'page' }, lockCard(app), exportCard, importCard);
+}
+// Optional passphrase lock for saved keys and passwords. The passphrase is never stored and cannot be recovered.
+function lockCard(app) {
+  const card = h('div', { class: 'card' }), out = h('div', {});
+  const pass = (label, auto) => h('input', { class: 'field', type: 'password', placeholder: label, 'aria-label': label, autocomplete: auto, style: { maxWidth: '280px' } });
+  const run = async fn => { out.replaceChildren(); try { await fn(); } catch (e) { out.replaceChildren(msg('bad', e.message)); } };
+  const checkNew = (a, b) => { if (a.length < 8) throw new Error('Use at least 8 characters.'); if (a !== b) throw new Error('The two passphrases do not match.'); };
+  function draw() {
+    if (!app.state.lock) {
+      const a = pass('New passphrase', 'new-password'), b = pass('Repeat passphrase', 'new-password');
+      card.replaceChildren(h('h3', {}, 'Lock saved keys and passwords'),
+        h('p', { class: 'sm muted', style: { margin: 0 } }, 'Encrypts every API key, username and password Labhub has saved with a passphrase. You enter it once each time the browser starts, and Labhub stays unlocked until you close the browser. While locked, Labhub and the toolbar popup show an unlock box and the toolbar badge pauses. The passphrase is never stored and cannot be recovered; if you forget it you can reset the lock, which deletes the saved credentials.'),
+        a, b, h('div', { class: 'btnrow' }, h('button', { class: 'btn primary', onclick: () => run(async () => { checkNew(a.value, b.value); await enableLock(app.state, a.value); draw(); out.replaceChildren(msg('ok', 'Lock is on. Your keys and passwords are now stored encrypted.')); }) }, 'Turn on lock')), out);
+    } else {
+      card.replaceChildren(h('h3', {}, 'Lock saved keys and passwords'), h('div', { class: 'status ok', role: 'status' }, 'On. Your keys and passwords are stored encrypted, and Labhub is unlocked until you close the browser.'),
+        h('div', { class: 'btnrow' },
+          h('button', { class: 'btn', onclick: async () => { await lockNow(); location.reload(); } }, 'Lock now'),
+          h('button', { class: 'btn', onclick: () => change() }, 'Change passphrase'),
+          h('button', { class: 'btn danger', onclick: () => off() }, 'Turn off lock')), out);
+    }
+  }
+  function change() {
+    const o = pass('Current passphrase', 'current-password'), a = pass('New passphrase', 'new-password'), b = pass('Repeat new passphrase', 'new-password');
+    card.replaceChildren(h('h3', {}, 'Change passphrase'), o, a, b, h('div', { class: 'btnrow' },
+      h('button', { class: 'btn primary', onclick: () => run(async () => { checkNew(a.value, b.value); await changeLock(app.state, o.value, a.value); draw(); out.replaceChildren(msg('ok', 'Passphrase changed.')); }) }, 'Change passphrase'),
+      h('button', { class: 'btn', onclick: draw }, 'Cancel')), out);
+  }
+  function off() {
+    const o = pass('Current passphrase', 'current-password');
+    card.replaceChildren(h('h3', {}, 'Turn off lock'), h('p', { class: 'sm muted', style: { margin: 0 } }, 'Your keys and passwords go back to being stored unencrypted.'), o, h('div', { class: 'btnrow' },
+      h('button', { class: 'btn danger', onclick: () => run(async () => { await disableLock(app.state, o.value); draw(); out.replaceChildren(msg('ok', 'Lock is off.')); }) }, 'Turn off lock'),
+      h('button', { class: 'btn', onclick: draw }, 'Cancel')), out);
+  }
+  draw(); return card;
 }
