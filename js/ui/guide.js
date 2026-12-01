@@ -5,7 +5,7 @@ import { applyTheme } from '../lib/theme.js';
 import { appIconSrc, setAppIcon } from '../lib/appicon.js';
 import { installA11y } from './a11y.js';
 import { VERSION } from '../lib/changelog.js';
-import { guidePage, GUIDE_TOC, guideServices } from './pages.js';
+import { guidePage, GUIDE_TOC, guideServices, openAbout } from './pages.js';
 
 (async () => {
   const st = await loadState(), s = st.settings; applyTheme(s.theme); setAppIcon(s);
@@ -19,11 +19,19 @@ import { guidePage, GUIDE_TOC, guideServices } from './pages.js';
     guideServices().forEach(([k]) => links.delete(k));
     svcRows.replaceChildren(...(svcFolded ? [] : guideServices().map(([k, v]) => link(k, v.name, 'sub'))));
   };
+  // Same Settings and Help buttons as the app, with Help marked because the guide is part of it.
+  function footBtns() {
+    const menu = h('div', { class: 'menu up', role: 'menu' }), item = (t, act) => h('button', { role: 'menuitem', onclick: () => { menu.remove(); act(); } }, t);
+    const help = h('button', { class: 'srow helpbtn on', type: 'button', 'aria-haspopup': 'menu', 'aria-label': 'Help', title: 'Help', onclick: e => { e.stopPropagation(); if (menu.isConnected) { menu.remove(); return; }
+      menu.replaceChildren(h('a', { role: 'menuitem', class: 'ddlink', href: 'app.html#/whats-new' }, "What's new"), h('a', { role: 'menuitem', class: 'ddlink', href: 'guide.html' }, 'User guide'), item('About', openAbout), h('div', { class: 'sep', role: 'separator' }), h('div', { class: 'menunote' }, 'Labhub v' + VERSION));
+      help.parentNode.append(menu); document.addEventListener('click', () => menu.remove(), { once: true }); } }, svg('help', 18), h('span', { class: 'lbl' }, 'Help'));
+    return h('div', { class: 'footbtns' }, h('a', { class: 'srow set', href: 'app.html#/settings', 'aria-label': 'Settings', title: 'Settings' }, svg('cog', 18), h('span', { class: 'lbl' }, 'Settings')), help);
+  }
   const nav = h('nav', { class: 'rows', 'aria-label': 'Guide sections' },
     h('a', { class: 'row', href: 'app.html', title: 'Back to Labhub' }, h('span', { class: 'dg', style: { width: '20px', display: 'inline-flex', justifyContent: 'center' } }, '←'), h('span', { class: 'nm' }, 'Back to Labhub')),
     h('div', { class: 'sepline' }), h('div', { class: 'sec' }, 'Guide'), ...GUIDE_TOC.map(([k, t]) => link(k, t)), h('div', { class: 'sepline' }), svcHead, svcRows);
   const side = h('aside', { class: 'side' }, h('div', { class: 'brand' }, h('img', { src: appIconSrc(48), alt: '' }), h('b', {}, 'Labhub')), nav,
-    h('div', { class: 'foot' }, h('span', { class: 'ver lbl' }, 'v' + VERSION)));
+    h('div', { class: 'foot' }, footBtns()));
   titleEl = h('h1', {}, 'User guide');
   document.getElementById('app').replaceChildren(h('div', { class: 'shell' }, side, h('main', { class: 'main' }, h('header', { class: 'hdr' }, titleEl), body)));
   document.title = 'Labhub user guide';

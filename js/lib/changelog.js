@@ -1,5 +1,6 @@
-export const VERSION = '0.66.5';
+export const VERSION = '0.66.6';
 export const CHANGELOG = [
+  { version: '0.66.6', date: '2026-12-01', title: 'Guide footer', items: ['The User guide sidebar now has the same Settings and Help buttons as the rest of Labhub, with Help highlighted, in place of the bare version number (the version is in the Help menu).'] },
   { version: '0.66.5', date: '2026-12-01', title: 'Help menu styling', items: ['User guide in the Help menu now looks like the other entries (it was blue and slightly out of line).'] },
   { version: '0.66.4', date: '2026-12-01', title: 'Refresh fix', items: ['Widgets for a service that was first added as a link tile (such as Grimmory) now refresh with Refresh all, on their interval and when you return to the tab. Before, only the refresh button on the widget itself reloaded them.'] },
   { version: '0.66.3', date: '2026-12-01', title: 'Guide and older versions', items: ['The User guide in the Help menu now opens in the same tab, so Back to Labhub brings you home; Ctrl-click or middle-click still opens it in a new tab.','On What\'s new, Show older versions becomes Hide older versions, which folds them away again.'] },
