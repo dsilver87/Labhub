@@ -78,6 +78,12 @@ export function createSearch(env) {
     open = open === r.key ? null : r.key; draw(); if (!open) return;
     const i = (forms.get(r.key) || {}).inst || r.inst; await loadOpts(r, i);
   }
+  // One-click Add uses the pinned or last-used choices for this service. With none saved yet it opens the form instead, so nothing lands in a folder you did not pick.
+  async function addNow(r) {
+    if (!pinnedOrLast(env.settings(), r.inst)) return openForm(r);
+    pending.add(r.key); draw(); await loadOpts(r, r.inst); pending.delete(r.key);
+    if (forms.get(r.key)) await add(r); else draw();
+  }
   async function loadOpts(r, inst) {
     let o = optCache.get(inst.id);
     if (!o) { try { o = await addOptions(inst); optCache.set(inst.id, o); } catch (e) { notes.set(r.key, { bad: true, text: `Couldn't read options: ${e.message}` }); draw(); return; } }
@@ -179,9 +185,9 @@ export function createSearch(env) {
   function row(r) {
     if (r.via === 'prowlarr') return releaseRow(r);
     const n = notes.get(r.key), canAct = r.inst.controls || r.via === 'demo';
-    const right = r.via === 'arr' ? (r.inLibrary ? pill('In library', 'ok') : h('button', { class: 'btn sm primary', type: 'button', 'aria-expanded': open === r.key ? 'true' : 'false', onclick: () => (canAct ? openForm(r) : (notes.set(r.key, { bad: true, text: 'Turn on Controls for this service in Settings to add titles.' }), draw())) }, 'Add'))
+    const right = r.via === 'arr' ? (r.inLibrary ? pill('In library', 'ok') : h('button', { class: 'btn sm primary', type: 'button', disabled: pending.has(r.key) ? true : null, onclick: () => (canAct ? addNow(r) : (notes.set(r.key, { bad: true, text: 'Turn on Controls for this service in Settings to add titles.' }), draw())) }, 'Add'))
       : r.status ? pill(r.status, r.status === 'Available' ? 'ok' : 'acc') : h('button', { class: 'btn sm primary', type: 'button', disabled: pending.has(r.key) ? true : null, onclick: () => (canAct ? request(r) : (notes.set(r.key, { bad: true, text: 'Turn on Controls for this service in Settings to request titles.' }), draw())) }, 'Request');
-    const opt = r.via === 'seerr' && !r.status && canAct ? h('button', { class: 'btn sm', type: 'button', 'aria-expanded': open === r.key ? 'true' : 'false', onclick: () => openSeerr(r) }, 'Options') : null;
+    const opt = r.via === 'seerr' && !r.status && canAct ? h('button', { class: 'btn sm', type: 'button', 'aria-expanded': open === r.key ? 'true' : 'false', onclick: () => openSeerr(r) }, 'Options') : r.via === 'arr' && !r.inLibrary && canAct ? h('button', { class: 'btn sm', type: 'button', 'aria-expanded': open === r.key ? 'true' : 'false', onclick: () => openForm(r) }, 'Options') : null;
     return h('div', { class: 'sres' }, h('div', { class: 'item' }, poster(r), h('div', { class: 'tx' }, h('div', { class: 'ti', title: r.title }, r.title), h('div', { class: 'su' }, sub(r) + (r.via === 'arr' && arrs().filter(i => i.type === r.inst.type).length > 1 ? (sub(r) ? ' · ' : '') + label(r.inst) : ''))), chip(r), h('div', { class: 'acts' }, opt, right)),
       n ? h('div', { class: 'state ' + (n.bad ? 'bad' : 'note'), role: 'status' }, n.text) : null, open === r.key ? (r.via === 'seerr' ? seerrForm(r) : form(r)) : null);
   }
@@ -197,7 +203,7 @@ export function createSearch(env) {
     for (const e of errs) kids.push(h('div', { class: 'state bad' }, e));
     if (!busy && shown.length) { kids.push(...shown.slice(0, limit).map(row)); if (shown.length > limit) kids.push(h('button', { class: 'btn sm', type: 'button', onclick: () => { limit += PAGE; draw(); } }, `Show ${Math.min(PAGE, shown.length - limit)} more (${shown.length - limit} left)`)); }
     else if (!busy && !errs.length && term.trim().length > 1) kids.push(h('div', { class: 'foot-note' }, results.length && v !== 'prowlarr' ? 'Nothing matches these filters. Change them above.' : 'No matches.'));
-    else if (!term.trim() && insts().length) kids.push(h('div', { class: 'foot-note' }, v === 'arr' ? `Adds straight to ${sources().map(label).join(' and ')} with your choice of folder, profile and monitoring.` : v === 'seerr' ? 'Sends a request to Seerr using its defaults.' : 'Searches your indexers for releases. Grab sends one to the download client set up in Prowlarr, not through Sonarr or Radarr.'));
+    else if (!term.trim() && insts().length) kids.push(h('div', { class: 'foot-note' }, v === 'arr' ? `Add sends the title to ${sources().map(label).join(' and ')} with your pinned or last-used folder, profile and monitoring (the first time it asks). Options changes them for that title.` : v === 'seerr' ? 'Sends a request to Seerr using its defaults.' : 'Searches your indexers for releases. Grab sends one to the download client set up in Prowlarr, not through Sonarr or Radarr.'));
     list.replaceChildren(...kids);
   }
   draw();
