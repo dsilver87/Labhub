@@ -1,5 +1,6 @@
-export const VERSION = '0.73.0';
+export const VERSION = '0.73.1';
 export const CHANGELOG = [
+  { version: '0.73.1', date: '2026-12-01', title: 'Tidier settings', items: ['The On / Off switch in Settings → Dashboards is the same size as the Show / Hide switches.','Service icon style and Extension icon options now show the style on the first line and the colour on the second, so they all wrap the same way.'] },
   { version: '0.73.0', date: '2026-12-01', title: 'One-click Add with Options', items: ['Search and add through Sonarr / Radarr now works like Seerr: Add sends the title straight away using your pinned or last-used folder, profile and monitoring, and Options opens the full form for that title. The first time, before anything is saved, Add opens the form so nothing lands in a folder you did not choose.'] },
   { version: '0.72.2', date: '2026-12-01', title: 'Search results line up', items: ['In Search and add, the TV / Film label now sits in the same place on every row, whether the row ends in Request and Options, Add, or a status such as Available.'] },
   { version: '0.72.1', date: '2026-12-01', title: 'Licence and screenshots', items: ['Labhub is now MIT licensed, and the README has screenshots. No change to how it works.'] },

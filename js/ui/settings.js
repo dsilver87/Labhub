@@ -157,6 +157,8 @@ function heightCard(app) {
 
 export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['diagnostics', 'Diagnostics'], ['security', 'Security and backup']];
 export const tabHref = k => (k === 'security' ? '#/security' : k === 'diagnostics' ? '#/diagnostics' : '#/settings/' + k);
+// "Logo · cyan" becomes the style on the first line and the colour on the second, so every option wraps the same way.
+const twoLine = t => { const [a, b = ''] = t.split(' · '); return h('span', {}, h('div', { class: 'ti' }, a), h('div', { class: 'su' }, b)); };
 export function generalPage(app, servicesCard, tab = 'services') {
   const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
   const styles = [['logo', 'Logo · original colours'], ['logo-cyan', 'Logo · cyan'], ['mono', 'Monogram · brand colours'], ['mono-cyan', 'Monogram · cyan']];
@@ -164,10 +166,10 @@ export function generalPage(app, servicesCard, tab = 'services') {
   const appearance = h('div', { class: 'card' }, h('h3', {}, 'Appearance'),
       h('div', { class: 'form' }, ...row('Theme', h('select', { class: 'field', onchange: async e => { s.theme = e.target.value; applyTheme(s.theme); await save(); } }, [['system', 'System (default)'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => h('option', { value: v, selected: s.theme === v ? true : null }, t))))),
       h('div', {}, h('div', { class: 'sm muted', style: { marginBottom: '6px' } }, 'Service icon style'),
-        h('div', { class: 'opts', role: 'radiogroup' }, styles.map(([v, t]) => h('div', { class: 'opt' + (s.iconStyle === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': s.iconStyle === v, onclick: async () => { s.iconStyle = v; await save(); stay(); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); } }, icon(sample, v, 24), icon({ type: 'plex' }, v, 24), icon({ type: 'custom', name: 'Gx' }, v, 24), h('span', {}, t))))),
+        h('div', { class: 'opts', role: 'radiogroup' }, styles.map(([v, t]) => h('div', { class: 'opt' + (s.iconStyle === v ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': s.iconStyle === v, onclick: async () => { s.iconStyle = v; await save(); stay(); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); } }, icon(sample, v, 24), icon({ type: 'plex' }, v, 24), icon({ type: 'custom', name: 'Gx' }, v, 24), twoLine(t))))),
       h('div', {}, h('div', { class: 'sm muted', style: { marginBottom: '6px' } }, 'Extension icon'),
         h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Extension icon' }, APP_ICONS.map(({ key, name }) => h('div', { class: 'opt' + (appIconKey(s) === key ? ' on' : ''), role: 'radio', tabindex: 0, 'aria-checked': appIconKey(s) === key, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') e.target.click(); },
-          onclick: async () => { s.appIcon = key; setAppIcon(s); refreshAppIcons(); await save(); stay(); } }, h('img', { src: `icons/app/${key}-48.png`, width: 32, height: 32, alt: '' }), h('span', {}, name))))));
+          onclick: async () => { s.appIcon = key; setAppIcon(s); refreshAppIcons(); await save(); stay(); } }, h('img', { src: `icons/app/${key}-48.png`, width: 32, height: 32, alt: '' }), twoLine(name))))));
   const behaviour = h('div', { class: 'card' }, h('h3', {}, 'Behaviour'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.openInNewTab ? true : null, onchange: async e => { s.openInNewTab = e.target.checked; await save(); } }), 'Open service links in a new tab'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: s.showCounts !== false ? true : null, onchange: async e => { s.showCounts = e.target.checked; await save(); app.rebuild(false); } }), 'Show counts on services in the sidebar and popup (the status dots always show)'),
