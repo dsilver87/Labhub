@@ -1,5 +1,6 @@
-export const VERSION = '0.74.0';
+export const VERSION = '0.74.1';
 export const CHANGELOG = [
+  { version: '0.74.1', date: '2026-12-01', title: 'Icon style samples', items: ['The Service icon style options now preview Sonarr, Plex and Radarr, so the Logo styles show three real logos instead of two and a monogram.'] },
   { version: '0.74.0', date: '2026-12-01', title: 'Search and add defaults in settings', items: ['Each Sonarr, Radarr and Seerr service now has Search and add in its settings: Edit defaults shows the folder, quality profile, monitoring and the rest from the service itself, and Save defaults sets what Add and Request use in one click. Seerr has separate TV and Film defaults. Clear saved defaults goes back to starting from your last choices.'] },
   { version: '0.73.1', date: '2026-12-01', title: 'Tidier settings', items: ['The On / Off switch in Settings → Dashboards is the same size as the Show / Hide switches.','Service icon style and Extension icon options now show the style on the first line and the colour on the second, so they all wrap the same way.'] },
   { version: '0.73.0', date: '2026-12-01', title: 'One-click Add with Options', items: ['Search and add through Sonarr / Radarr now works like Seerr: Add sends the title straight away using your pinned or last-used folder, profile and monitoring, and Options opens the full form for that title. The first time, before anything is saved, Add opens the form so nothing lands in a folder you did not choose.'] },
