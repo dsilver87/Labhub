@@ -193,3 +193,6 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 :root,:root[data-theme=light]{--muted:#5f677b;--warn:#a24a06;--err:#c81e1e}
 @media (prefers-color-scheme:dark){:root:not([data-theme]){--muted:#8f98aa;--warn:#fbbf24;--err:#f87171}}
 .poster,.svcat,.reld,.sfind kbd,.jumpbtn kbd{color:var(--muted)}
+/* Tailscale's logo is black on transparent: invert it on dark backgrounds so it stays visible. */
+:root[data-theme=dark] img.logo.ink:not(.cyan){filter:invert(1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) img.logo.ink:not(.cyan){filter:invert(1)}}

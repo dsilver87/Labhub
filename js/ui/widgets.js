@@ -25,8 +25,11 @@ function rowEl(inst, row, ctx) {
   const hasPoster = 'poster' in row || inst.type === 'seerr';
   const run = (a, id) => async e => { const btn = e.currentTarget; btn.disabled = true; if ((await ctx.act(inst, id, a.key, a.confirm)) === false) btn.disabled = false; };
   const btns = row.actions ? h('div', { class: 'acts' }, row.actions.map(a => h('button', { class: 'btn sm' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), onclick: run(a, row.id) }, a.label))) : null;
-  const rt = 'rt' + (row.tone ? ' tone-' + row.tone : ''), lab = row.right ? (row.pill ? h('span', { class: 'chip pill pill-' + row.pill }, row.right) : h('span', { class: rt }, row.right)) : null;
-  const right = btns && lab ? h('div', { class: 'acts', style: { alignItems: 'center' } }, ...(row.pill ? [btns, lab] : [lab, btns])) : btns || lab;
+  // A short status word with a tone (ok, up, down, running...) is a pill, like the rest of Labhub, instead of loose coloured text.
+  const WORD = { ok: 'ok', up: 'ok', running: 'ok', online: 'ok', healthy: 'ok', normal: 'ok', down: 'bad', offline: 'bad', stopped: 'bad', failed: 'bad', critical: 'bad', pending: 'warn', paused: 'warn', maintenance: 'warn', degraded: 'warn', warning: 'warn', attention: 'warn', unknown: 'warn' };
+  const word = String(row.right || '').trim().toLowerCase(), pillOf = row.pill || WORD[word] || null;
+  const rt = 'rt' + (row.tone ? ' tone-' + row.tone : ''), lab = row.right ? (pillOf ? h('span', { class: 'chip pill pill-' + pillOf }, row.right) : h('span', { class: rt }, row.right)) : null;
+  const right = btns && lab ? h('div', { class: 'acts', style: { alignItems: 'center' } }, ...(pillOf ? [btns, lab] : [lab, btns])) : btns || lab;
   return h('div', { class: 'item' }, hasPoster ? poster(inst, row, ctx) : null,
     h('div', { class: 'tx' }, h('div', { class: 'ti', title: row.title }, row.title), row.sub || row.badge ? h('div', { class: 'su' }, row.sub, row.badge ? h('span', { class: 'chip pill pill-acc' }, row.badge) : null) : null,
       row.progress != null ? barEl(row) : null), right);

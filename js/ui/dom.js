@@ -26,7 +26,7 @@ export function icon(inst, style = 'logo', size = 20) {
   const cyan = style.endsWith('cyan');
   const src = iconSrc(inst.icon) || (svc.icon ? 'services/' + svc.icon : null);
   if (style.startsWith('logo') && src)
-    return h('img', { class: 'logo' + (cyan ? ' cyan' : ''), src, width: size, height: size, alt: '' });
+    return h('img', { class: 'logo' + (cyan ? ' cyan' : '') + (svc.ink && !inst.icon ? ' ink' : ''), src, width: size, height: size, alt: '' });
   // A custom link with no name yet (the type picker) gets a link symbol; named ones keep their initials so they stay distinguishable.
   if (inst.type === 'custom' && !inst.name && !inst.icon) return h('span', { class: 'mono-logo', style: { width: size + 'px', height: size + 'px', background: cyan ? 'var(--accent)' : svc.color, color: cyan ? 'var(--on-accent)' : '#14171c' } }, svg('link', Math.round(size * 0.7)));
   return h('span', { class: 'mono-logo', style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * 0.45) + 'px', background: cyan ? 'var(--accent)' : svc.color, color: cyan ? 'var(--on-accent)' : '#14171c' } }, monogram(inst));

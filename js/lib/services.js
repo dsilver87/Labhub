@@ -21,7 +21,7 @@ export const SERVICES = {
   unifi:    { name: 'UniFi', icon: 'unifi.svg', color: '#2f6df6', port: 443, https: true, auth: 'apikey', widget: true, keyLabel: 'API key', hint: 'Network app → Integrations → Create New API Key, then copy it straight away because it is only shown once. Use your console address over HTTPS; a self-signed certificate must be trusted by the browser first.' },
   unraid:   { name: 'Unraid', icon: 'unraid.svg', color: '#f15a2c', port: 80, auth: 'apikey', widget: true, keyLabel: 'API key', hint: 'Needs the Unraid API (built in from Unraid 7.2). Settings → Management Access → API Keys; a read-only role is enough. HTTP and HTTPS both work.' },
   'uptime-kuma': { name: 'Uptime Kuma', icon: 'uptime-kuma.svg', color: '#5cdd8b', port: 3001, auth: 'apikey', widget: true, keyLabel: 'API key', hint: 'Settings → API Keys → Add API key. Read from the /metrics endpoint.' },
-  tailscale: { name: 'Tailscale', icon: 'tailscale.svg', color: '#8a93a6', port: 443, defaultUrl: 'https://api.tailscale.com', auth: 'apikey', widget: true, keyLabel: 'API access token', hint: 'Admin console → Settings → Keys → Generate access token. Keep the URL as https://api.tailscale.com; the token expires, so note the date.' },
+  tailscale: { name: 'Tailscale', ink: true, icon: 'tailscale.svg', color: '#8a93a6', port: 443, defaultUrl: 'https://api.tailscale.com', auth: 'apikey', widget: true, keyLabel: 'API access token', hint: 'Admin console → Settings → Keys → Generate access token. Keep the URL as https://api.tailscale.com; the token expires, so note the date.' },
   immich:   { name: 'Immich', icon: 'immich.svg', color: '#4250af', port: 2283, auth: 'apikey', widget: true, keyLabel: 'API key', hint: 'Account settings → API Keys. Library totals and storage need an admin user.' },
   'nginx-proxy-manager': { name: 'Nginx Proxy Manager', icon: 'nginx-proxy-manager.svg', color: '#f15833', port: 81, auth: 'basic', userLabel: 'Email', widget: true, hint: 'The email and password of an NPM user. A dedicated user with view-only access is enough; two-step verification must be off for that user.' },
   custom:   { name: 'Custom link', icon: null, color: '#8f98aa', port: null, auth: 'none', widget: false }
@@ -29,7 +29,10 @@ export const SERVICES = {
 export const TYPE_ORDER = Object.keys(SERVICES);
 export const hasWidget = inst => !!SERVICES[inst.type]?.widget;
 export const label = inst => inst.name || SERVICES[inst.type]?.name || 'Service';
+// First two letters, except where two services would share them. The override applies while the instance keeps its service name.
+const MONO = { proxmox: 'PX', tailscale: 'TS', unifi: 'UF' };
 export function monogram(inst) {
+  if (MONO[inst.type] && (!inst.name || inst.name === SERVICES[inst.type]?.name)) return MONO[inst.type];
   const n = label(inst).replace(/[^A-Za-z0-9 ]/g, '').trim();
   const parts = n.split(/\s+/);
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : n.slice(0, 2)).toUpperCase() || '?';
