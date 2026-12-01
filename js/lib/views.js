@@ -8,11 +8,12 @@ const extra0 = (key, label, controls = false) => ({ key, label, pick: d => ({ ro
 // Synology: one Updates widget with an OS section and an Apps section. A section is left out when its check is off or unreadable.
 export const synoUpdates = u => {
   const extra = [];
-  if (u?.os) extra.push({ title: 'OS', rows: [u.os.available ? { id: 'dsm-update', title: 'DSM update available', sub: u.os.version, right: 'update', pill: 'warn' } : { id: 'dsm-ok', title: 'DSM is up to date' }] });
-  if (u?.apps) extra.push({ title: 'Apps', rows: u.apps.length ? u.apps.map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', pill: 'warn' })) : [{ id: 'pkg-ok', title: 'All packages are up to date' }] });
+  // Only what needs action: a section with nothing pending is left out, and the widget says so in one line instead.
+  if (u?.os?.available) extra.push({ title: 'OS', rows: [{ id: 'dsm-update', title: 'DSM update available', sub: u.os.version, right: 'update', pill: 'warn' }] });
+  if (u?.apps?.length) extra.push({ title: 'Apps', rows: u.apps.map(p => ({ id: 'pkg-' + p.id, title: p.name, sub: `${p.from} → ${p.to}`, right: 'update', pill: 'warn' })) });
   return extra;
 };
-const updatesView = { key: 'updates', label: 'Updates', size: 'M', pick: d => { const extra = synoUpdates(d.updates); return { extra, foot: extra.length ? '' : 'Updates are turned off for this service, or the account cannot read them.' }; } };
+const updatesView = { key: 'updates', label: 'Updates', size: 'M', pick: d => { const u = d.updates, extra = synoUpdates(u), checked = !!(u?.os || u?.apps); return { extra, foot: extra.length ? '' : !checked ? 'Updates are turned off for this service, or the account cannot read them.' : u.os && u.apps ? 'DSM and all packages are up to date.' : u.os ? 'DSM is up to date.' : 'All packages are up to date.' }; } };
 const COMBINED = 'combined', COMBINED_ID = 'combined#upcoming', COMBINED_TITLE = 'Upcoming · Sonarr + Radarr';
 export const SEARCH = 'search', SEARCH_ID = 'combined#search', SEARCH_TITLE = 'Search and add';
 export const UPDATES = 'appupdates', UPDATES_ID = 'combined#appupdates', UPDATES_TITLE = 'Updates';
@@ -36,7 +37,7 @@ export const VIEWS = {
   prowlarr: [main('health', 'Health'), stats, searchView], 'home-assistant': [main('entities', 'Entities'), stats],
   unraid: [main('disks', 'Disks'), stats], 'uptime-kuma': [main('monitors', 'Monitors'), stats], tailscale: [main('devices', 'Devices'), stats], immich: [main('libraries', 'Libraries'), stats],
   'nginx-proxy-manager': [{ key: 'hosts', label: 'Proxy hosts', pick: d => ({ rows: d.rows, listTitle: 'Proxy hosts', filter: 'hosts' }) }, extra0('certificates', 'Certificates'), stats],
-  unifi: [main('devices', 'Devices'), { key: 'firmware', label: 'Firmware', size: 'M', pick: d => ({ rows: d.firmwareRows || [], listTitle: 'Devices' }) }, { key: 'clients', label: 'Clients', pick: d => ({ stats: d.clientStats, rows: d.extra?.[0]?.rows || [], listTitle: 'Clients' }) },
+  unifi: [main('devices', 'Devices'), { key: 'firmware', label: 'Firmware', size: 'M', pick: d => { const rows = d.firmwareRows || [], ok = d.firmwareOk || 0; return { rows, listTitle: rows.length ? 'Firmware' : '', foot: !rows.length ? 'All devices are up to date.' : ok ? `${ok} other device${ok === 1 ? '' : 's'} up to date` : '' }; } }, { key: 'clients', label: 'Clients', pick: d => ({ stats: d.clientStats, rows: d.extra?.[0]?.rows || [], listTitle: 'Clients' }) },
     { key: 'internet', label: 'Internet', size: 'S', pick: d => ({ stats: d.internet?.stats, foot: d.internet?.foot, health: d.internet?.health }) },
     // Network takes over the Stats slot, so an existing UniFi Stats widget becomes it in place.
     { key: 'stats', label: 'Network', size: 'S', pick: d => ({ stats: d.network?.stats || d.stats, foot: d.network?.foot ?? d.foot, health: d.health }) }, updatesAll],

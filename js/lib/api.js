@@ -402,9 +402,9 @@ const L = {
     const nm = d => d.name || d.model || 'Device', pretty = s => String(s || '').toLowerCase().replace(/_/g, ' ');
     const isUp = d => !!d.firmwareUpdatable, rank = d => BAD.includes(d.state) ? 0 : isUp(d) ? 1 : 2, byRank = (a, b) => rank(a) - rank(b);
     const rows = [...D].sort(byRank).slice(0, 10).map(d => ({ id: d.id || d.macAddress, title: nm(d), sub: [d.model, BAD.includes(d.state) || !isUp(d) ? d.ipAddress : 'firmware update'].filter(Boolean).join(' · '), right: isUp(d) && !BAD.includes(d.state) ? 'update' : d.state === 'ONLINE' ? 'online' : pretty(d.state) || 'unknown', ...(isUp(d) && !BAD.includes(d.state) ? { pill: 'warn' } : {}) }));
-    // Firmware view (Updates dashboard): every device with its firmware state. Offline devices cannot report one. Updates first, then offline, then up to date.
+    // Firmware view (Updates dashboard): only devices that need attention. Updates first, then offline ones (they cannot report a firmware version, so one may be hiding an update). Devices that are up to date are only counted.
     const fr = d => BAD.includes(d.state) ? 1 : isUp(d) ? 0 : 2;
-    const firmwareRows = [...D].sort((a, b) => fr(a) - fr(b)).map(d => ({ id: d.id || d.macAddress, title: nm(d), sub: [d.model, d.firmwareVersion || d.ipAddress].filter(Boolean).join(' · '), right: BAD.includes(d.state) ? pretty(d.state) : isUp(d) ? 'update' : 'up to date', pill: BAD.includes(d.state) ? 'bad' : isUp(d) ? 'warn' : 'ok' }));
+    const firmwareRows = [...D].filter(d => fr(d) < 2).sort((a, b) => fr(a) - fr(b)).map(d => ({ id: d.id || d.macAddress, title: nm(d), sub: [d.model, d.firmwareVersion || d.ipAddress].filter(Boolean).join(' · '), right: BAD.includes(d.state) ? pretty(d.state) : 'update', pill: BAD.includes(d.state) ? 'bad' : 'warn' })), firmwareOk = D.filter(d => fr(d) === 2).length;
     const total = Number.isFinite(+cli?.totalCount) ? +cli.totalCount : C.length, wired = C.filter(c => c.type === 'WIRED').length, wifi = C.filter(c => c.type === 'WIRELESS').length;
     const clientRows = C.slice(0, 6).map(c => ({ id: c.id || c.macAddress, title: c.name || c.macAddress || 'Client', sub: c.ipAddress || '', right: c.type === 'WIRED' ? 'wired' : c.type === 'WIRELESS' ? 'wireless' : pretty(c.type) }));
     const sub = k => (Array.isArray(hl?.data) ? hl.data : []).find(x => x.subsystem === k), www = sub('www'), wan = sub('wan');
@@ -434,7 +434,7 @@ const L = {
     const network = { stats: [{ k: 'Clients', v: total }, { k: 'Wi-Fi', v: wifi }, { k: 'Wired', v: wired }, { k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }],
       foot: !D.length ? '' : [multi ? site.name : '', bad.length ? `${bad.length} offline` : 'All devices online', upd ? `${upd} firmware update${upd > 1 ? 's' : ''}` : 'no firmware updates'].filter(Boolean).join(' · ') };
     const health = [...bad.map(d => ({ source: 'devices', type: 'warning', message: `${nm(d)} is ${pretty(d.state)}` })), ...internet.health];
-    return { badge: bad.length + (hasNet && !ok ? 1 : 0), listTitle: 'Devices', rows, firmwareRows, health,
+    return { badge: bad.length + (hasNet && !ok ? 1 : 0), listTitle: 'Devices', rows, firmwareRows, firmwareOk, health,
       stats: [{ k: 'Devices', v: `${up.length}/${D.length}`, tone: bad.length ? 'warn' : undefined }, { k: 'Clients', v: total }, { k: 'Internet', v: hasNet ? internet.stats[0].v : '–', tone: hasNet ? internet.stats[0].tone : undefined }, { k: 'Updates', v: upd, tone: upd ? 'warn' : undefined }],
       appUpdates: D.filter(d => d.firmwareUpdatable).map(d => ({ id: d.id || d.macAddress, title: nm(d), sub: [d.model, 'firmware'].filter(Boolean).join(' · '), right: 'update', pill: 'warn' })), extra: [{ title: 'Clients', rows: clientRows }], clientStats: [{ k: 'Clients', v: total }, { k: 'Wired', v: wired }, { k: 'Wireless', v: wifi }], internet, network, foot: upd ? `${upd} firmware update${upd > 1 ? 's' : ''} available` : '' };
   },

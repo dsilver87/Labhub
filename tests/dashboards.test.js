@@ -554,3 +554,19 @@ describe('Dockhand Updates view', () => {
     st.dashboards[0].layout.order.push('dh#containers'); migrateDockhandUpdates(st); expect(st.dashboards[0].layout.order).toContain('dh#containers'); // only once
   });
 });
+
+describe('Updates widgets list only what needs action', () => {
+  it('UniFi Firmware shows pending and offline devices, and counts the rest', async () => {
+    const { VIEWS } = await import('../js/lib/views.js'), v = VIEWS.unifi.find(x => x.key === 'firmware');
+    const some = v.pick({ firmwareRows: [{ id: 'a' }, { id: 'b' }], firmwareOk: 5 }); expect(some.rows).toHaveLength(2); expect(some.foot).toBe('5 other devices up to date');
+    expect(v.pick({ firmwareRows: [{ id: 'a' }], firmwareOk: 1 }).foot).toBe('1 other device up to date'); expect(v.pick({ firmwareRows: [{ id: 'a' }], firmwareOk: 0 }).foot).toBe('');
+    const none = v.pick({ firmwareRows: [], firmwareOk: 8 }); expect(none.rows).toEqual([]); expect(none.foot).toBe('All devices are up to date.');
+  });
+  it('Synology leaves out a section with nothing pending and says so in one line', async () => {
+    const { VIEWS } = await import('../js/lib/views.js'), v = VIEWS['synology-dsm'].find(x => x.key === 'updates');
+    const both = v.pick({ updates: { os: { available: false }, apps: [] } }); expect(both.extra).toEqual([]); expect(both.foot).toBe('DSM and all packages are up to date.');
+    const pk = v.pick({ updates: { os: { available: false }, apps: [{ id: 'x', name: 'Drive', from: '1', to: '2' }] } }); expect(pk.extra.map(e => e.title)).toEqual(['Apps']); expect(pk.foot).toBe('');
+    const os = v.pick({ updates: { os: { available: true, version: '7.2.2' }, apps: [] } }); expect(os.extra.map(e => e.title)).toEqual(['OS']);
+    expect(v.pick({ updates: { apps: [] } }).foot).toBe('All packages are up to date.'); expect(v.pick({}).foot).toContain('turned off');
+  });
+});
