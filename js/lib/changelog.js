@@ -1,5 +1,6 @@
-export const VERSION = '0.72.1';
+export const VERSION = '0.72.2';
 export const CHANGELOG = [
+  { version: '0.72.2', date: '2026-12-01', title: 'Search results line up', items: ['In Search and add, the TV / Film label now sits in the same place on every row, whether the row ends in Request and Options, Add, or a status such as Available.'] },
   { version: '0.72.1', date: '2026-12-01', title: 'Licence and screenshots', items: ['Labhub is now MIT licensed, and the README has screenshots. No change to how it works.'] },
   { version: '0.72.0', date: '2026-12-01', title: 'New installs start with ready-made dashboards', items: ['On a new install, adding a service now creates the ready-made dashboard it belongs to (Media, Infrastructure, Acquire, Updates or Other), so it has somewhere to show, and the All dashboard hides itself once one exists. All is still there to switch back on in Settings → Dashboards.','New switch in Settings → Dashboards: Create dashboards as I add services. It is on for new installs and off for existing ones, so nothing changes for you unless you turn it on.'] },
   { version: '0.71.1', date: '2026-12-01', title: 'Service names link to their Updates widget', items: ['In the combined Updates widget, each service name (Synology, Dockhand, UniFi) is now a link that scrolls to that service\'s own Updates widget and outlines it briefly. If it is not on this dashboard it opens the Updates dashboard instead. Rows are no longer links, so there is one way to jump.'] },

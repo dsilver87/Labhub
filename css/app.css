@@ -157,6 +157,7 @@ dialog.about{width:min(460px,94vw);max-width:none;padding:22px 24px;border-radiu
 
 .srch{display:grid;gap:8px}.srch-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.srch-head .field{flex:1 1 160px;min-width:0}.srch-via:empty,.srch [hidden]{display:none}
 .sres{border-top:1px solid var(--border)}.sres .item{padding:6px 0}.sres .item .tx{min-width:0}
+.sres .item .acts{min-width:150px;justify-content:flex-end;flex-wrap:nowrap}
 .spill{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--bg);color:var(--muted);white-space:nowrap}.spill.ok{color:var(--ok,#2f9e6f)}.spill.acc{color:var(--accent-text)}
 .sform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:6px 0 12px}.sform .btnrow,.sform .sfc{grid-column:1/-1}
 .sf{display:grid;gap:4px;font-size:12px;color:var(--muted)}.sform .sf.wide{grid-column:1/-1}.sf select.field{width:100%;min-width:0}.sfc{display:flex;align-items:center;gap:6px;font-size:13px}.sform .chips{display:flex;flex-wrap:wrap;gap:6px 12px}

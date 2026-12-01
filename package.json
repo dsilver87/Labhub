@@ -1,1 +1,1 @@
-{"name":"homelab-dashboard","version": "0.72.1","private":true,"type":"module","scripts":{"test":"vitest run"},"devDependencies":{"vitest":"^2.1.9"}}
+{"name":"homelab-dashboard","version": "0.72.2","private":true,"type":"module","scripts":{"test":"vitest run"},"devDependencies":{"vitest":"^2.1.9"}}
