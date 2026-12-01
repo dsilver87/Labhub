@@ -48,6 +48,12 @@ Plain ES modules, no build step. Logic lives in `js/lib/` with vitest tests in `
 
 Add the changelog entry for the new version at the top of `js/lib/changelog.js`, commit and push, then `git tag v<version> && git push origin v<version>`. The Release workflow (`.github/workflows/release.yml`) runs the same checks as `dev/release.py`, builds both zips and publishes a GitHub release with them attached and the changelog entry as its notes.
 
+## Known limitations
+
+- UniFi's amber "update available" rows have not been tested against a device with a pending update. Everything else on the UniFi widgets has.
+- Labhub replaces the new tab, and an extension cannot give it back at runtime. Disable or remove the extension to get the browser's own new tab back.
+- Firefox is supported but gets less testing than Chrome and Edge.
+
 ## Licence
 
 Labhub is released under the MIT licence (`LICENSE`). Bundled icons keep their own licences (`NOTICE.md`, `licenses/`).
