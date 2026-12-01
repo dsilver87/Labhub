@@ -26,7 +26,8 @@ export function createDashboard(app) {
   const norm = l => (curDash() ? dashLayout(l, app.instances()) : allLayout(l, app.instances()));
   const stored = () => (curDash() ? curDash().layout : app.state.layout);
   async function switchTo(id) { if (editing) return; app.state.settings.lastDash = id; await saveState(app.state); render(); }
-  const sync = () => { app.setTitle?.(curDash() ? curDash().name : 'Dashboard'); app.emitStatus(); };
+  let dead = false; // set on unmount: a refresh that finishes after you left must not redraw the toolbar or title over another page
+  const sync = () => { if (dead) return; app.setTitle?.(curDash() ? curDash().name : 'Dashboard'); app.emitStatus(); };
   const links = () => app.instances().filter(i => !items().some(x => (x.insts || [x.inst]).some(y => y.id === i.id)));
 
   const busy = new Set();
@@ -112,6 +113,7 @@ export function createDashboard(app) {
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(es => es.forEach(e => fit(e.target))); for (const el of grid.children) ro.observe(el); }
   }
   function render() {
+    if (dead) return;
     const lay = editing ? draft : norm(stored());
     const frag = [];
     app.setToolbar(toolbar());
@@ -157,7 +159,7 @@ export function createDashboard(app) {
       document.addEventListener('visibilitychange', visH);
       cache = await getCache(); if (app.state.settings.demo) cache = {}; render(); if (app.pendingEdit) { const d = allDashes().find(x => x.id === app.pendingEdit); app.pendingEdit = null; if (d) { editing = true; draft = norm(d.layout); render(); } } schedule(); await refreshAll(); pingLinks();
     },
-    unmount() { ro?.disconnect(); timers.forEach(clearInterval); if (keyh) window.removeEventListener('keydown', keyh); if (visH) document.removeEventListener('visibilitychange', visH); },
+    unmount() { dead = true; ro?.disconnect(); timers.forEach(clearInterval); if (keyh) window.removeEventListener('keydown', keyh); if (visH) document.removeEventListener('visibilitychange', visH); },
     refreshAll, switchTo
   };
 }
