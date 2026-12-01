@@ -29,7 +29,7 @@ export const presetOf = d => PRESETS.find(p => p.key === d?.preset) || null;
 export const presetId = key => 'preset-' + key;
 export const isPresetShown = (dashboards, key) => (dashboards || []).some(d => d.preset === key && !d.hidden);
 // Views the Updates dashboard uses for each service type (the combined Updates widget is on every one of them).
-const UPDATE_VIEW = { dockhand: 'containers', 'synology-dsm': 'updates', unifi: 'firmware' };
+const UPDATE_VIEW = { dockhand: 'updates', 'synology-dsm': 'updates', unifi: 'firmware' };
 const ARR = ['sonarr', 'radarr'], DL = ['seerr', 'nzbget', 'sabnzbd', 'prowlarr']; // services whose widgets live on Acquire rather than Media
 // Which widgets a ready-made dashboard offers in Add widget: its own group, plus Search and add and the Sonarr/Radarr queues on Acquire.
 export function fitsPreset(it, key) {
@@ -56,7 +56,7 @@ export function presetLayout(preset, instances) {
   } else if (preset.key === 'updates') {
     const pick = type => items.filter(it => !it.combined && it.inst.type === type && it.view === UPDATE_VIEW[type]).map(it => it.id);
     order = [...(has(UPDATES_ID) ? [UPDATES_ID] : []), ...pick('dockhand'), ...pick('synology-dsm'), ...pick('unifi')];
-    for (const id of order) sizes[id] = id === UPDATES_ID || id.endsWith('#containers') ? 'XL' : 'M';
+    for (const id of order) sizes[id] = id === UPDATES_ID ? 'XL' : 'M';
   } else order = items.filter(it => it.view !== UPDATES && matches(it) && (it.combined || it.link || !extra.has(it.id))).map(it => it.id);
   return dashLayout({ order, hidden: [], sizes }, instances);
 }
@@ -65,6 +65,15 @@ export function withPresetViews(key, instances) {
   if (key === 'updates') return instances.map(i => UPDATE_TYPES.includes(i.type) && hasWidget(i) ? { ...i, views: [...new Set([...(i.views || []), UPDATES, UPDATE_VIEW[i.type]])] } : i);
   const need = key === 'media' ? ['combined', 'stats'] : key === 'downloads' ? ['queue'] : null;
   return need ? instances.map(i => (ARR.includes(i.type) && hasWidget(i)) ? { ...i, views: [...new Set([...(i.views || []), ...need])] } : i) : instances;
+}
+// One-off (0.70.0): the Updates dashboard used to show Dockhand's Containers widget; it now shows the Updates widget. Swaps the id in each Updates
+// dashboard's layout (order, sizes, saved heights) so the widget keeps its place and size.
+export function migrateDockhandUpdates(st) {
+  if (st.settings.dockhandUpdatesView) return st;
+  const ids = new Set(st.instances.filter(i => i.type === 'dockhand').map(i => i.id)), swap = id => (ids.has(String(id).split('#')[0]) && id.endsWith('#containers') ? id.replace(/#containers$/, '#updates') : id);
+  const mapKeys = o => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [swap(k), v])) : o);
+  st.dashboards = (st.dashboards || []).map(d => d.preset !== 'updates' || !d.layout ? d : { ...d, layout: { ...d.layout, order: (d.layout.order || []).map(swap), sizes: mapKeys(d.layout.sizes), heights: mapKeys(d.layout.heights) } });
+  st.settings.dockhandUpdatesView = true; return st;
 }
 // A service added after a ready-made dashboard exists gets its default widget(s) at the end of each preset dashboard it belongs to. Nothing already there moves,
 // resizes or comes back from hidden, and custom dashboards are never touched. `inst` must already be in st.instances. Never mutates its inputs.

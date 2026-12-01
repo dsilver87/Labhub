@@ -40,7 +40,7 @@ describe('loaders', () => {
     const names = ['a', 'b', 'c', 'd', 'e'], f = vi.fn(async url => url.includes('/environments') ? json([{ id: 1, name: 'P' }]) : url.includes('/containers?') ? json(names.map(n => ({ id: 'i' + n, name: n, state: 'running' }))) : url.includes('self-update') ? json({ updateAvailable: false }) : json({ pendingUpdates: names.slice(0, 4).map(n => ({ containerId: 'i' + n, containerName: n, hasImageUpdate: true })) }));
     vi.stubGlobal('fetch', f);
     const d = await loadInstance(newInstance('dockhand', { url: 'http://d:3000', key: 'K' }));
-    expect(d.appUpdates).toEqual([expect.objectContaining({ title: 'Containers', count: 4, sub: 'a, b, c +1 more', right: '4 updates', to: 'containers' })]);
+    expect(d.appUpdates).toEqual([expect.objectContaining({ title: 'Containers', count: 4, sub: 'a, b, c +1 more', right: '4 updates', to: 'updates' })]);
   });
   it('dockhand reports its own update from self-update/check, and survives it failing', async () => {
     const mk = self => vi.fn(async url => url.includes('/environments') ? json([{ id: 1, name: 'Production' }]) : url.includes('/containers?') ? json([{ id: 'c1', name: 'app', state: 'running' }]) : url.includes('self-update') ? (self ? json(self) : json({}, 404)) : json({ pendingUpdates: [] }));

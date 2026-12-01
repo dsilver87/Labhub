@@ -1,5 +1,6 @@
-export const VERSION = '0.69.0';
+export const VERSION = '0.70.0';
 export const CHANGELOG = [
+  { version: '0.70.0', date: '2026-12-01', title: 'Dockhand Updates widget', items: ['New Dockhand Updates widget, now used on the Updates dashboard: it lists only the containers with a newer image, each with an Update button, plus Check for updates and Update all. No Restart or Stop there. When nothing is pending it says All containers are up to date.','The Dockhand Containers widget is back to a plain container list with Restart and Stop; the update buttons moved to the Updates widget.','Your existing Updates dashboard switches over once, keeping the widget\'s position and size.'] },
   { version: '0.69.0', date: '2026-12-01', title: 'Host name on services', items: ['Settings → Services now shows each service\'s host name before its address, for example Docker VM | http://192.168.1.173:6060 | grimmory.silverhome.xyz, so you can see which machine it runs on.'] },
   { version: '0.68.2', date: '2026-12-01', title: 'Stale dashboard header fix', items: ['Fixed the dashboard title and its Refresh all / Edit layout bar sometimes appearing on top of Settings and other pages. It happened when a dashboard refresh finished just after you opened another page.'] },
   { version: '0.68.1', date: '2026-12-01', title: 'Security and backup', items: ['The Settings tab is now Security and backup (it holds the passphrase lock and backups), and its address is #/security. The guide section has the same name.'] },

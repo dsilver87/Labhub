@@ -27,6 +27,6 @@ describe('views', () => {
   });
   it('sanitise keeps only valid views for the type', () => {
     expect(sanitiseInstance({ type: 'sonarr', views: ['queue', 'streams', 5] }).views).toEqual(['queue']); expect(sanitiseInstance({ type: 'pi-hole', views: ['stats'] }).views).toEqual(['stats']); expect(sanitiseInstance({ type: 'sonarr' }).views).toEqual([]);
-    expect(viewKeys('dockhand')).toEqual(['environments', 'containers', 'stats', 'appupdates']);
+    expect(viewKeys('dockhand')).toEqual(['environments', 'containers', 'updates', 'stats', 'appupdates']);
   });
 });

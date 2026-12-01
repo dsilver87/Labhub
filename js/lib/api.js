@@ -271,7 +271,7 @@ const L = {
       listTitle: 'Continue listening', rows: items.slice(0, 6).map(i => ({ id: i.id, title: i.media?.metadata?.title || 'Untitled', sub: i.media?.metadata?.authorName || '', poster: `/api/items/${i.id}/cover`, posterAuth: 'Bearer ' + inst.key })) };
   },
   async dockhand(inst) {
-    const dhUpdates = (self, selfUpd, n, extra) => (self || n) ? [...(selfUpd ? [{ id: 'self', title: 'Dockhand', sub: 'New image available', right: 'update', pill: 'warn' }] : []), ...(n ? [countRow('containers', 'Containers', n, 'container', (extra[0]?.rows || []).filter(r => r.badge === 'update').map(r => r.title), 'containers')] : [])] : undefined;
+    const dhUpdates = (self, selfUpd, n, extra) => (self || n) ? [...(selfUpd ? [{ id: 'self', title: 'Dockhand', sub: 'New image available', right: 'update', pill: 'warn' }] : []), ...(n ? [countRow('containers', 'Containers', n, 'container', (extra[0]?.rows || []).filter(r => r.badge === 'update').map(r => r.title), 'updates')] : [])] : undefined;
     const b = base(inst), H = { Accept: 'application/json', ...(inst.key ? { Authorization: 'Bearer ' + inst.key } : {}) }, get = p => req(b + p, { headers: H });
     const list = v => (Array.isArray(v) ? v : Array.isArray(v?.containers) ? v.containers : Array.isArray(v?.data) ? v.data : []);
     const envs = inst.env ? [{ id: inst.env, name: 'Environment ' + inst.env }] : list(await get('/api/environments')).slice(0, 6);

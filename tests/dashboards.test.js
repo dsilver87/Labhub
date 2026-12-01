@@ -462,12 +462,12 @@ describe('Updates dashboard and widget', () => {
   const d1 = ni('dockhand', { id: 'd1', name: 'Dockhand - Synology', url: 'http://d1' }), d2 = ni('dockhand', { id: 'd2', name: 'Dockhand - Proxmox', url: 'http://d2' }), sy = ni('synology-dsm', { id: 'sy', url: 'http://s' }), un = ni('unifi', { id: 'un', url: 'http://u' }), pr = ni('plex', { id: 'p', url: 'http://p' });
   const upd = PS.find(p => p.key === 'updates'), all = wpv('updates', [d1, d2, sy, un, pr]);
   it('switches on the update views for the three services only', () => {
-    expect(all.find(i => i.id === 'd1').views).toEqual(['appupdates', 'containers']); expect(all.find(i => i.id === 'sy').views).toEqual(['appupdates', 'updates']); expect(all.find(i => i.id === 'un').views).toEqual(['appupdates', 'firmware']);
+    expect(all.find(i => i.id === 'd1').views).toEqual(['appupdates', 'updates']); expect(all.find(i => i.id === 'sy').views).toEqual(['appupdates', 'updates']); expect(all.find(i => i.id === 'un').views).toEqual(['appupdates', 'firmware']);
     expect(all.find(i => i.id === 'p').views).toEqual([]);
   });
   it('lays out the summary, each Dockhand, then Synology and UniFi', () => {
-    const l = pl(upd, all); expect(l.order).toEqual(['combined#appupdates', 'd1#containers', 'd2#containers', 'sy#updates', 'un#firmware']);
-    expect(l.sizes['combined#appupdates']).toBe('XL'); expect(l.sizes['d1#containers']).toBe('XL'); expect(l.sizes['sy#updates']).toBe('M');
+    const l = pl(upd, all); expect(l.order).toEqual(['combined#appupdates', 'd1#updates', 'd2#updates', 'sy#updates', 'un#firmware']);
+    expect(l.sizes['combined#appupdates']).toBe('XL'); expect(l.sizes['d1#updates']).toBe('M'); expect(l.sizes['sy#updates']).toBe('M');
     expect(pl(PS.find(p => p.key === 'infra'), all).order).not.toContain('combined#appupdates');
   });
   it('groups by service name, keeps errors visible and counts only real updates', () => {
@@ -518,8 +518,8 @@ describe('adding a service to ready-made dashboards', () => {
   it('puts Dockhand on Infrastructure and Updates, and switches on the Updates views', () => {
     const st = start(), r = addToPresets({ ...st, instances: [...st.instances, dh] }, dh);
     expect(r.dashboards.find(d => d.preset === 'infra').layout.order).toContain('dh');
-    expect(r.dashboards.find(d => d.preset === 'updates').layout.order).toEqual(expect.arrayContaining(['combined#appupdates', 'dh#containers']));
-    expect(r.instances.find(i => i.id === 'dh').views).toEqual(expect.arrayContaining(['appupdates', 'containers']));
+    expect(r.dashboards.find(d => d.preset === 'updates').layout.order).toEqual(expect.arrayContaining(['combined#appupdates', 'dh#updates']));
+    expect(r.instances.find(i => i.id === 'dh').views).toEqual(expect.arrayContaining(['appupdates', 'updates']));
   });
   it('keeps a widget you removed from a ready-made dashboard removed, and keeps its size', () => {
     const st = start(), infra = st.dashboards.find(d => d.preset === 'infra'); infra.layout = { ...infra.layout, order: infra.layout.order.filter(id => id !== 'px'), sizes: { ...infra.layout.sizes, px: undefined } };
@@ -528,5 +528,29 @@ describe('adding a service to ready-made dashboards', () => {
   });
   it('does nothing when no ready-made dashboard exists', () => {
     const r = addToPresets({ instances: [pl1, jf], dashboards: [] }, jf); expect(r.dashboards).toEqual([]); expect(r.instances).toEqual([pl1, jf]);
+  });
+});
+
+describe('Dockhand Updates view', () => {
+  it('lists only containers with an update, each with Update only, and Containers drops the update buttons', async () => {
+    const { VIEWS } = await import('../js/lib/views.js');
+    const mkrow = (id, upd) => ({ id, title: id, badge: upd ? 'update' : undefined, actions: [...(upd ? [{ key: 'update' }] : []), { key: 'restart' }, { key: 'stop' }] });
+    const d = { extra: [{ rows: [mkrow('a', true), mkrow('b', false), mkrow('c', true)] }], controls: [{ key: 'check-updates' }, { key: 'update-all' }] };
+    const [updates, containers] = [VIEWS.dockhand.find(v => v.key === 'updates'), VIEWS.dockhand.find(v => v.key === 'containers')];
+    const u = updates.pick(d);
+    expect(u.rows.map(r => r.id)).toEqual(['a', 'c']); expect(u.rows.every(r => r.actions.length === 1 && r.actions[0].key === 'update')).toBe(true);
+    expect(u.controls.map(c => c.key)).toEqual(['check-updates', 'update-all']); expect(u.foot).toBe('');
+    expect(updates.pick({ extra: [{ rows: [mkrow('b', false)] }] }).foot).toBe('All containers are up to date.');
+    const c = containers.pick(d); expect(c.rows).toHaveLength(3); expect(c.rows.flatMap(r => r.actions.map(a => a.key))).not.toContain('update'); expect(c.controls).toBeUndefined();
+  });
+  it('moves an existing Updates dashboard from Containers to Updates once, keeping size and height', async () => {
+    const { migrateDockhandUpdates } = await import('../js/lib/presets.js');
+    const st = { settings: {}, instances: [{ id: 'dh', type: 'dockhand' }, { id: 'x', type: 'sonarr' }], dashboards: [
+      { id: 'u', name: 'Updates', preset: 'updates', layout: { order: ['combined#appupdates', 'dh#containers'], hidden: [], sizes: { 'dh#containers': 'XL' }, heights: { 'dh#containers': 400 } } },
+      { id: 'c', name: 'Mine', layout: { order: ['dh#containers'], hidden: [], sizes: { 'dh#containers': 'M' }, heights: {} } }] };
+    migrateDockhandUpdates(st);
+    expect(st.dashboards[0].layout.order).toEqual(['combined#appupdates', 'dh#updates']); expect(st.dashboards[0].layout.sizes['dh#updates']).toBe('XL'); expect(st.dashboards[0].layout.heights['dh#updates']).toBe(400);
+    expect(st.dashboards[1].layout.order).toEqual(['dh#containers']); expect(st.settings.dockhandUpdatesView).toBe(true);
+    st.dashboards[0].layout.order.push('dh#containers'); migrateDockhandUpdates(st); expect(st.dashboards[0].layout.order).toContain('dh#containers'); // only once
   });
 });

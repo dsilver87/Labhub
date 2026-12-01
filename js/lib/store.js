@@ -2,7 +2,7 @@ import { normFilter } from './listfilter.js';
 import { SERVICES } from './services.js';
 import { validIcon } from './icons.js';
 import { emptyLayout } from './layout.js';
-import { PRESET_KEYS } from './presets.js';
+import { PRESET_KEYS, migrateDockhandUpdates } from './presets.js';
 import { allLayout, dashLayout, viewKeys } from './views.js';
 import { newLock, keyFor, seal, open as unseal, stripSecrets, collectSecrets, mergeSecrets } from './lock.js';
 const hasChrome = typeof chrome !== 'undefined' && chrome.storage?.local;
@@ -100,6 +100,7 @@ export function reconcile(st) {
   if (st.settings) { st.settings.hosts = sanitiseHosts(st.settings.hosts); if (!st.settings.hostsMigrated) migrateHosts(st); applyHosts(st); }
   st.popupOrder = popupOrdered(st.instances, Array.isArray(st.popupOrder) ? st.popupOrder : []).map(i => i.id);
   st.layout = allLayout(st.layout || emptyLayout(), st.instances);
+  if (st.settings) migrateDockhandUpdates(st);
   st.dashboards = sanitiseDashboards(st.dashboards, st.instances);
   return st;
 }
