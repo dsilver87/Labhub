@@ -12,7 +12,7 @@ Screenshots use the built-in demo data.
 
 ## What it does
 
-- **Dashboards and widgets.** An All dashboard, ready-made Media, Acquire, Infrastructure and Other dashboards, and your own. Every service offers several widgets that you place, size (S, M, L, XL), reorder and hide in Edit layout.
+- **Dashboards and widgets.** Ready-made Media, Infrastructure, Acquire, Updates and Other dashboards, an All dashboard, and your own. On a new install they are made as you add services. Every service offers several widgets that you place, size (S, M, L, XL), reorder and hide in Edit layout.
 - **Status at a glance.** A red pill in a widget's header when a service can't be read (the widget keeps its size and shows the last data), status pills in Settings → Services, and a dot in the toolbar popup.
 - **Search and add.** Add a series or movie to Sonarr or Radarr, request it in Seerr, or search your indexers through Prowlarr, with remembered or pinned defaults.
 - **Controls (opt in per service).** Approve requests, pause downloads, restart or update Docker containers, toggle Home Assistant entities, pause Pi-hole and more.

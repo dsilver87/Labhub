@@ -99,7 +99,7 @@ export function instancePage(app, id) {
     }
     if (!autoGroup(inst.type)) grid.append(...row('Group', h('select', { class: 'field', onchange: e => { inst.group = e.target.value; } }, GROUPS.map(g => h('option', { value: g.key, selected: g.key === (inst.group || 'other') ? true : null }, g.name))), 'Decides its sidebar group and which ready-made dashboard (Media, Infrastructure, Acquire or Other) shows its link tile. Known services are placed automatically.'));
     if (inst.type === 'custom') grid.append(...row('Icon', iconPicker(inst), 'Pick a logo, or upload your own image. Uploads are resized small and stored with this service.'));
-    grid.append(...row('Toolbar popup', toggle(inst.popup !== false, v => { inst.popup = v; }, ['Show', 'Hide'], 'Show in the toolbar popup'), 'Show this service in the toolbar popup. Order the list under General → Popup.'));
+    grid.append(...row('Toolbar popup', toggle(inst.popup !== false, v => { inst.popup = v; }, ['Show', 'Hide'], 'Show in the toolbar popup'), 'Show this service in the toolbar popup. Order the list under Settings → Toolbar popup.'));
     const status = h('div', {});
     const need = () => [inst.url, inst.extUrl].filter(Boolean);
     const clean = () => sanitiseInstance({ ...inst, url: inst.url, extUrl: inst.extUrl });

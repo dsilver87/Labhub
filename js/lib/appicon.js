@@ -1,4 +1,4 @@
-// The extension's own icon. The user picks one of four in Settings → Appearance; the default is the navy rack.
+// The extension's own icon. The user picks one of four in Settings → Look and feel; the default is the navy rack.
 export const APP_ICONS = [
   { key: 'rack-navy', name: 'Rack · navy' },
   { key: 'rack-cyan', name: 'Rack · cyan' },

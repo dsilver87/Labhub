@@ -189,3 +189,7 @@ dialog.sjump .sjump-in{padding:14px;max-height:78vh;overflow-y:auto;overflow-x:h
 .menu a.ddlink{display:block;width:100%;box-sizing:border-box;text-align:left;padding:7px 10px;border-radius:6px;background:none;color:var(--text);font:var(--fs-ui) system-ui,sans-serif;text-decoration:none;cursor:pointer}.menu a.ddlink:hover{background:var(--hover)}
 
 .item > .seg button{min-width:58px;text-align:center}
+/* Contrast: the light theme's muted, warning and error text, and the faint text used for small labels, meet 4.5:1 on cards and tinted tiles. */
+:root,:root[data-theme=light]{--muted:#5f677b;--warn:#a24a06;--err:#c81e1e}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--muted:#8f98aa;--warn:#fbbf24;--err:#f87171}}
+.poster,.svcat,.reld,.sfind kbd,.jumpbtn kbd{color:var(--muted)}

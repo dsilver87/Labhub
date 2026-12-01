@@ -12,7 +12,7 @@ const free = x => (x.free != null ? `${x.path} (${bytes(x.free)} free)` : x.path
 
 // One block: a status line, Edit and Clear, and the form once Edit is pressed. `load` fetches the lists, `fields` draws them, `values` reads them back.
 function block(app, inst, { title, pinKey, load, fields, values }) {
-  const box = h('div', { class: 'sform', style: { display: 'grid', gap: '8px' } });
+  const box = h('div', { style: { display: 'grid', gap: '8px', width: '100%' } });
   let f = null, err = '', busy = false;
   const saved = () => app.state.settings.pinned?.[pinKey];
   const put = async v => { const s = app.state.settings; const p = { ...(s.pinned || {}) }; if (v) p[pinKey] = v; else delete p[pinKey]; s.pinned = p; await saveState(app.state); };
@@ -24,8 +24,8 @@ function block(app, inst, { title, pinKey, load, fields, values }) {
   };
   function draw() {
     const head = h('div', { class: 'sm' }, h('b', {}, title), ' · ', saved() ? 'Saved defaults' : 'Not saved yet (forms start from your last choices)');
-    if (!f) { box.replaceChildren(head, err ? h('div', { class: 'state bad' }, err) : null, h('div', { class: 'btnrow' }, h('button', { class: 'btn sm', type: 'button', disabled: busy ? true : null, onclick: edit }, busy ? 'Loading…' : 'Edit defaults'), saved() ? h('button', { class: 'btn sm', type: 'button', onclick: async () => { await put(null); draw(); } }, 'Clear saved defaults') : null)); return; }
-    box.replaceChildren(head, ...fields(f, draw),
+    if (!f) { box.replaceChildren(...[head, err ? h('div', { class: 'state bad' }, err) : null, h('div', { class: 'btnrow' }, ...[h('button', { class: 'btn sm', type: 'button', disabled: busy ? true : null, onclick: edit }, busy ? 'Loading…' : 'Edit defaults'), saved() ? h('button', { class: 'btn sm', type: 'button', onclick: async () => { await put(null); draw(); } }, 'Clear saved defaults') : null].filter(Boolean))].filter(Boolean)); return; }
+    box.replaceChildren(...[head, ...fields(f, draw)].filter(Boolean),
       h('div', { class: 'btnrow' }, h('button', { class: 'btn sm primary', type: 'button', onclick: async () => { await put(values(f)); f = null; draw(); } }, 'Save defaults'), h('button', { class: 'btn sm', type: 'button', onclick: () => { f = null; draw(); } }, 'Cancel')));
   }
   draw(); return box;
