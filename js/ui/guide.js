@@ -5,6 +5,8 @@ import { applyTheme } from '../lib/theme.js';
 import { appIconSrc, setAppIcon } from '../lib/appicon.js';
 import { installA11y } from './a11y.js';
 import { VERSION } from '../lib/changelog.js';
+import { createJump, isMac } from './jump.js';
+import { DEMO_INSTANCES } from '../lib/demo.js';
 import { guidePage, GUIDE_TOC, guideServices, openAbout } from './pages.js';
 
 (async () => {
@@ -30,10 +32,18 @@ import { guidePage, GUIDE_TOC, guideServices, openAbout } from './pages.js';
   const nav = h('nav', { class: 'rows', 'aria-label': 'Guide sections' },
     h('a', { class: 'row', href: 'app.html', title: 'Back to Labhub' }, h('span', { class: 'dg', style: { width: '20px', display: 'inline-flex', justifyContent: 'center' } }, '←'), h('span', { class: 'nm' }, 'Back to Labhub')),
     h('div', { class: 'sepline' }), h('div', { class: 'sec' }, 'Guide'), ...GUIDE_TOC.map(([k, t]) => link(k, t)), h('div', { class: 'sepline' }), svcHead, svcRows);
-  const side = h('aside', { class: 'side' }, h('div', { class: 'brand' }, h('img', { src: appIconSrc(48), alt: '' }), h('b', {}, 'Labhub')), nav,
+  // Find works here as in the app; choosing a result opens it in Labhub.
+  const fapp = { state: st, instances: () => (s.demo && !st.instances.length ? DEMO_INSTANCES : st.instances), go: hash => { location.href = 'app.html' + hash; } };
+  const jump = createJump(fapp);
+  const finder = h('button', { class: 'jumpbtn', type: 'button', title: `Find (${isMac ? '⌘K' : 'Ctrl+K'})`, onclick: () => jump.open() }, svg('search', 15), h('span', { class: 'lbl' }, 'Find'), h('kbd', { class: 'lbl' }, isMac ? '⌘ K' : 'Ctrl K'));
+  window.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); jump.toggle(); }
+    else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/input|textarea|select/i.test(document.activeElement?.tagName)) { e.preventDefault(); jump.open(); }
+  });
+  const side = h('aside', { class: 'side' }, h('div', { class: 'brand' }, h('img', { src: appIconSrc(48), alt: '' }), h('b', {}, 'Labhub')), finder, nav,
     h('div', { class: 'foot' }, footBtns()));
   titleEl = h('h1', {}, 'User guide');
-  document.getElementById('app').replaceChildren(h('div', { class: 'shell' }, side, h('main', { class: 'main' }, h('header', { class: 'hdr' }, titleEl), body)));
+  document.getElementById('app').replaceChildren(h('div', { class: 'shell' }, side, jump.el, h('main', { class: 'main' }, h('header', { class: 'hdr' }, titleEl), body)));
   document.title = 'Labhub user guide';
   let current = '';
   const heads = () => [...body.querySelectorAll('[id^="guide-"]')];

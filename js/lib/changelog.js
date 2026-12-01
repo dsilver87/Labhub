@@ -1,5 +1,6 @@
-export const VERSION = '0.66.6';
+export const VERSION = '0.66.7';
 export const CHANGELOG = [
+  { version: '0.66.7', date: '2026-12-01', title: 'Find in the guide', items: ['The User guide sidebar now has the Find box too (Ctrl K or / also work). Choosing a result opens it in Labhub.'] },
   { version: '0.66.6', date: '2026-12-01', title: 'Guide footer', items: ['The User guide sidebar now has the same Settings and Help buttons as the rest of Labhub, with Help highlighted, in place of the bare version number (the version is in the Help menu).'] },
   { version: '0.66.5', date: '2026-12-01', title: 'Help menu styling', items: ['User guide in the Help menu now looks like the other entries (it was blue and slightly out of line).'] },
   { version: '0.66.4', date: '2026-12-01', title: 'Refresh fix', items: ['Widgets for a service that was first added as a link tile (such as Grimmory) now refresh with Refresh all, on their interval and when you return to the tab. Before, only the refresh button on the widget itself reloaded them.'] },
