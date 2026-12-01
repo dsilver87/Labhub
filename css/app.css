@@ -27,19 +27,19 @@ a.btn:hover{background:var(--hover);text-decoration:none}a.btn.sm{height:var(--b
 .row:hover{background:var(--hover);text-decoration:none}.row.active{background:color-mix(in srgb,var(--accent) 16%,transparent);border-left-color:var(--accent);color:var(--text)}
 .row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .collapsed .nm,.collapsed .pill,.collapsed .sec,.collapsed .brand b,.collapsed .lbl{display:none}
-.collapsed .brand{justify-content:center;padding:0}.collapsed .row{justify-content:center;margin:0 3px;padding:5px 0}
+.side button.row{border-top:0;border-right:0;border-bottom:0;width:calc(100% - 9px);font:inherit}.collapsed .side button.row{width:calc(100% - 6px)}.collapsed .brand{justify-content:center;padding:0}.collapsed .row{justify-content:center;margin:0 3px;padding:5px 0}
 /* footer, cog and collapse toggle: same layout as IAM Toolkit and Runbook Recorder */
 .foot{flex:none;border-top:1px solid var(--border);padding:6px 8px 6px 6px;display:flex;align-items:center;gap:4px}
 .srow{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--text2);font:var(--fs-ui) system-ui,sans-serif;padding:5px 8px;border-radius:4px;cursor:pointer;white-space:nowrap}
 .srow:hover{background:var(--hover)}.srow svg{flex:none}
 .srow.tog{width:28px;height:28px;padding:0;justify-content:center}
 .foot .ver{margin-left:auto;color:var(--muted);font-size:12px}
-.collapsed .foot{flex-direction:column;padding:6px 0;gap:4px}.collapsed .srow{justify-content:center}.collapsed .foot .cog .srow{width:34px;padding:5px 0}
-.collapsed .srow.update-dot::after{left:auto;right:3px}
+.collapsed .foot{flex-direction:column;padding:6px 0;gap:4px}.collapsed .srow{justify-content:center}.collapsed .footbtns{flex-direction:column}.collapsed .foot .srow.set,.collapsed .foot .helpbtn{width:34px;padding:5px 0}
+.collapsed .srow.update-dot::after{left:auto;right:3px}.helpbtn.update-dot::after{top:2px;right:2px}
 .main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .hdr{height:var(--hdr-h);display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--border)}
 .hdr h1{font-size:16px;font-weight:600;margin:0;flex:1}
-.cog{position:relative}.menu.up{top:auto;bottom:calc(100% + 6px);left:0;right:auto}.menu .update-dot{display:flex;align-items:center}
+.foot{position:relative}.footbtns{display:flex;align-items:center;gap:2px}.srow.set.on{color:var(--accent-text);font-weight:600}.menu.up{top:auto;bottom:calc(100% + 6px);left:8px;right:auto;min-width:160px}.rel .relhd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}.relv{color:var(--accent-text);font-weight:600;font-size:14px}.relt{font-weight:600}.reld{margin-left:auto;color:var(--faint);font-size:12px}.rel ul{margin:0;padding-left:18px;line-height:1.5}.rel li{margin:3px 0}.menu .update-dot{display:flex;align-items:center}
 .toolbar{height:44px;display:flex;align-items:center;gap:8px;padding:0 20px;border-bottom:1px solid var(--border)}.toolbar.editing{background:var(--accent-soft)}
 .toolbar .grow{flex:1}
 .scroll{overflow:auto;flex:1;padding:20px;scrollbar-gutter:stable}
@@ -109,9 +109,9 @@ dialog.jump input{display:block;width:100%;height:auto;padding:10px 12px;font-si
 .jlist .jsec{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent-text);width:70px;flex:none}
 .jlist .jname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jlist .jdesc{color:var(--muted);font-size:11px;margin-left:auto;text-align:right;white-space:nowrap}
 /* help pages: same typography as IAM Toolkit's guide and What's new */
-.doc{max-width:780px;margin:0 auto;line-height:1.55;font-size:14px}.doc.narrow{max-width:720px}
+.doc{max-width:780px;margin:0 auto;line-height:1.55;font-size:14px}
 .doc h1{font-size:20px;margin:0 0 12px}.dochead{display:flex;align-items:center;gap:10px}
-.doc h2{font-size:16px;margin:26px 0 4px;color:var(--accent-text)}.doc.narrow h2{font-size:15px;margin:22px 0 4px}.doc h2 small{color:var(--muted);font-weight:400;margin-left:8px;font-size:12px}
+.doc h2{font-size:16px;margin:26px 0 4px;color:var(--accent-text)}.doc h2 small{color:var(--muted);font-weight:400;margin-left:8px;font-size:12px}
 .doc h3{font-size:14px;margin:16px 0 4px;color:var(--text2)}.doc p{margin:6px 0}.doc li{margin:3px 0}
 .doc code{background:var(--code-bg);padding:1px 5px;border-radius:3px;font-size:12.5px}
 dialog.about{width:min(460px,94vw);max-width:none;padding:22px 24px;border-radius:10px}

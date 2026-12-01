@@ -18,9 +18,9 @@ export function guidePage() {
   const doc = h('div', { class: 'doc' },
     p('A dashboard for your self-hosted media and home stack that runs entirely in your browser. It only talks to the addresses you add.'),
     sec('start', 'Getting started',
-      ul(['Open **Settings** from the menu at the bottom of the sidebar, go to the **Services** tab and choose **Add service or instance**. Pick the type and enter its local URL (and a key or login where needed). Each service\'s entry below says where to find it.', 'The browser asks permission to reach that address. This is what allows widgets to load.', 'Use **Test connection**, then **Save**. The widget appears on the dashboard.', 'No services yet? Turn on **Demo mode** under Settings → Look and feel to see sample data.'])),
+      ul(['Open **Settings** from the bottom of the sidebar, go to the **Services** tab and choose **Add service or instance**. Pick the type and enter its local URL (and a key or login where needed). Each service\'s entry below says where to find it.', 'The browser asks permission to reach that address. This is what allows widgets to load.', 'Use **Test connection**, then **Save**. The widget appears on the dashboard.', 'No services yet? Turn on **Demo mode** under Settings → Look and feel to see sample data.'])),
     sec('around', 'Finding your way around',
-      p('The sidebar lists your services (a coloured dot shows whether each is reachable, and a number shows its badge count). The cog menu at the bottom holds Settings, the User guide (which opens in its own tab), What\'s new and About, and the button beside the version collapses the sidebar.'),
+      p('The sidebar lists your services (a coloured dot shows whether each is reachable, and a number shows its badge count). The **Settings** button at the bottom opens Settings, the **?** button beside it opens What\'s new, the User guide (which opens in its own tab) and About, and the button beside the version collapses the sidebar.'),
       ul(['**Find:** press `Ctrl K` (`⌘ K` on a Mac) or `/` on any page, or use the Find button at the top of the sidebar. `Alt+Shift+L` opens Labhub from anywhere in the browser (change it on the browser\'s extension shortcuts page). Type part of a name, use the arrow keys and press Enter. Dashboards switch to that dashboard, services open their own page, and Settings entries open that tab. Esc closes it.', '**Keys 1 to 9** switch between dashboards.', '**Local and external URLs:** widgets use the local URL. If you also set an external URL, links open that instead, so the same dashboard works at home and away. Widgets still need a route to the local address.'])),
     sec('dashboards', 'Dashboards',
       ul(['The **Dashboards** list in the sidebar switches dashboards. Click a heading to fold or unfold its list; a folded heading shows how many items it holds.', '**All** is built in and shows one widget per service. Extra focused widgets wait in its Hidden widgets list.', 'Turn on the ready-made **Media**, **Acquire** (search and add, requests, queues, Prowlarr), **Infrastructure**, **Updates** and **Other** dashboards under **Settings → Dashboards**, or make your own with **+ New dashboard**. **Open on** chooses which dashboard Labhub starts on.', 'A service you add later is placed at the end of each ready-made dashboard it belongs to, without moving or resizing anything already there; custom dashboards are never changed.', 'A custom dashboard starts empty. In Edit layout, pick widgets from **Add widget** (the ready-made dashboards only offer their own group; custom dashboards offer everything); **Add all** adds every widget for a service.', 'The same widget can be on several dashboards. Removing it from one never touches the others, and unticking it in the service\'s settings removes it everywhere.', 'Rename or delete your own dashboards from Edit layout; deleting never touches your services. The ready-made ones cannot be renamed or deleted (hide them under Settings → Dashboards instead) but have **Reset to preset**, which rebuilds one from the current preset.'])),
@@ -59,10 +59,19 @@ export function guidePage() {
       p('Settings, keys and cached posters stay in this browser, unencrypted in the browser profile\'s extension storage. The extension only talks to the addresses you add. There are no analytics and no third parties. Posters come from your Sonarr and Radarr servers, not from TMDB or TVDB.')));
   return doc;
 }
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const niceDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${+m[3]} ${MONTHS[+m[2] - 1]} ${m[1]}` : d || ''; };
+export const NEW_SHOWN = 5;
+// One card per version; the latest few are open and the rest wait behind a button.
 export function whatsNewPage() {
-  return h('div', { class: 'doc narrow' }, title("What's new"), ...CHANGELOG.flatMap(c => [
-    h('h2', {}, 'Version ' + c.version, h('small', {}, c.date + (c.version === VERSION ? ' · installed' : '') + (c.title ? ' · ' + c.title : ''))),
-    h('ul', {}, c.items.map(i => h('li', {}, i)))]));
+  const card = c => h('div', { class: 'card rel' }, h('div', { class: 'relhd' }, h('span', { class: 'relv' }, c.version), c.title ? h('span', { class: 'relt' }, c.title) : null,
+    c.version === VERSION ? h('span', { class: 'chip pill pill-acc' }, 'Installed') : null, h('span', { class: 'reld' }, niceDate(c.date))), h('ul', {}, c.items.map(i => h('li', {}, i))));
+  const page = h('div', { class: 'page' }, ...CHANGELOG.slice(0, NEW_SHOWN).map(card));
+  if (CHANGELOG.length > NEW_SHOWN) {
+    const more = h('button', { class: 'btn', type: 'button', style: { alignSelf: 'flex-start' }, onclick: () => more.replaceWith(...CHANGELOG.slice(NEW_SHOWN).map(card)) }, `Show older versions (${CHANGELOG.length - NEW_SHOWN})`);
+    page.append(more);
+  }
+  return page;
 }
 
 // About is a dialog opened from the menu, as in IAM Toolkit.

@@ -60,9 +60,19 @@ function settingsRows(key) {
     h('div', { class: 'sepline' }), h('div', { class: 'sec' }, 'Settings'),
     ...SET_TABS.map(([k, t]) => h('a', { class: 'row' + (k === key ? ' active' : ''), href: tabHref(k), title: t, 'aria-current': k === key ? 'page' : null }, dg(svg(SET_ICON[k], 16)), h('span', { class: 'nm' }, t)))];
 }
+function helpRows() {
+  const dg = node => h('span', { class: 'dg', style: { width: '20px', display: 'inline-flex', justifyContent: 'center' } }, node);
+  return [h('a', { class: 'row', href: '#/', title: 'Back to Labhub' }, dg('←'), h('span', { class: 'nm' }, 'Back to Labhub')),
+    h('div', { class: 'sepline' }), h('div', { class: 'sec' }, 'Help'),
+    h('a', { class: 'row active', href: '#/whats-new', title: "What's new", 'aria-current': 'page' }, dg(svg('updates', 16)), h('span', { class: 'nm' }, "What's new")),
+    h('a', { class: 'row', href: 'guide.html', target: '_blank', rel: 'noopener', title: 'User guide' }, dg(svg('panel', 16)), h('span', { class: 'nm' }, 'User guide')),
+    h('button', { type: 'button', class: 'row', title: 'About', onclick: openAbout }, dg(svg('help', 16)), h('span', { class: 'nm' }, 'About'))];
+}
 function drawSide() {
   if (!sideList) return;
-  const sk = settingsKey();
+  const sk = settingsKey(), onHelp = location.hash.replace(/^#/, '').split('/').filter(Boolean)[0] === 'whats-new';
+  document.querySelector('.foot .set')?.classList.toggle('on', !!sk);
+  if (onHelp) { sideList.setAttribute('aria-label', 'Help'); sideList.replaceChildren(...helpRows()); return; }
   if (sk) { sideList.setAttribute('aria-label', 'Settings sections'); sideList.replaceChildren(...settingsRows(sk)); return; }
   sideList.setAttribute('aria-label', 'Services');
   const list = orderedServices(eff(), app.state.settings, app.state.popupOrder);
@@ -84,14 +94,16 @@ function svcBlocks(list) {
       ...(folded ? [] : g.items.map(rowOf))];
   });
 }
-function cogMenu() {
+// Bottom of the sidebar: Settings goes straight to Settings, and the ? button opens a small Help menu (What's new, User guide, About).
+function footButtons() {
   const seen = app.state.settings.lastSeenVersion === VERSION;
   const menu = h('div', { class: 'menu up', role: 'menu' });
-  const item = (t, hash, dot) => h('button', { role: 'menuitem', class: dot ? 'update-dot' : null, onclick: () => { menu.remove(); typeof hash === 'function' ? hash() : app.go(hash); } }, t);
-  const btn = h('button', { class: 'srow at-icon' + (!seen ? ' update-dot' : ''), 'aria-haspopup': 'menu', 'aria-label': 'Settings and help', title: 'Settings and help', onclick: e => { e.stopPropagation(); if (menu.isConnected) { menu.remove(); return; } menu.replaceChildren(item('Settings', '#/settings'), h('div', { class: 'sep', role: 'separator' }), item('User guide', () => window.open('guide.html', '_blank', 'noopener')), item("What's new", '#/whats-new', !seen), item('About', openAbout)); wrap.append(menu); document.addEventListener('click', () => menu.remove(), { once: true }); } }, svg('cog', 18), h('span', { class: 'lbl' }, 'Settings'));
-  const wrap = h('div', { class: 'cog' }, btn);
-  return wrap;
+  const item = (t, act, dot) => h('button', { role: 'menuitem', class: dot ? 'update-dot' : null, onclick: () => { menu.remove(); act(); } }, t);
+  const help = h('button', { class: 'srow helpbtn' + (!seen ? ' update-dot' : ''), type: 'button', 'aria-haspopup': 'menu', 'aria-label': 'Help', title: 'Help', onclick: e => { e.stopPropagation(); if (menu.isConnected) { menu.remove(); return; } menu.replaceChildren(...helpItems(item, seen)); help.parentNode.append(menu); document.addEventListener('click', () => menu.remove(), { once: true }); } }, svg('help', 18));
+  const set = h('a', { class: 'srow set', href: '#/settings', 'aria-label': 'Settings', title: 'Settings' }, svg('cog', 18), h('span', { class: 'lbl' }, 'Settings'));
+  return h('div', { class: 'footbtns' }, set, help);
 }
+const helpItems = (item, seen) => [item("What's new", () => app.go('#/whats-new'), !seen), item('User guide', () => window.open('guide.html', '_blank', 'noopener')), item('About', openAbout)];
 function build() {
   const s = app.state.settings;
   applyTheme(s.theme);
@@ -100,7 +112,7 @@ function build() {
   const finder = h('button', { class: 'jumpbtn', type: 'button', title: `Find (${isMac ? '⌘K' : 'Ctrl+K'})`, onclick: () => jump.open() }, svg('search', 15), h('span', { class: 'lbl' }, 'Find'), h('kbd', { class: 'lbl' }, isMac ? '⌘ K' : 'Ctrl K'));
   sideList = h('nav', { class: 'rows', 'aria-label': 'Services' });
   const side = h('aside', { class: 'side' }, h('div', { class: 'brand' }, h('img', { src: appIconSrc(48), 'data-appicon': 48, alt: '' }), h('b', {}, 'Labhub')), finder, sideList,
-    h('div', { class: 'foot' }, cogMenu(), h('span', { class: 'ver lbl' }, 'v' + VERSION), h('button', { class: 'srow tog', 'aria-label': (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar', title: (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar', onclick: async e => { s.sidebarCollapsed = !s.sidebarCollapsed; shell.classList.toggle('collapsed', s.sidebarCollapsed); drawSide(); const t = (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar'; e.currentTarget.title = t; e.currentTarget.setAttribute('aria-label', t); await saveState(app.state); } }, svg('panel', 18))));
+    h('div', { class: 'foot' }, footButtons(), h('span', { class: 'ver lbl' }, 'v' + VERSION), h('button', { class: 'srow tog', 'aria-label': (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar', title: (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar', onclick: async e => { s.sidebarCollapsed = !s.sidebarCollapsed; shell.classList.toggle('collapsed', s.sidebarCollapsed); drawSide(); const t = (s.sidebarCollapsed ? 'Expand' : 'Collapse') + ' the sidebar'; e.currentTarget.title = t; e.currentTarget.setAttribute('aria-label', t); await saveState(app.state); } }, svg('panel', 18))));
   titleEl = h('h1', {}, 'Dashboard'); toolbarSlot = h('div', {}); content = h('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } });
   shell.append(side, jump.el, h('main', { class: 'main' }, h('header', { class: 'hdr' }, titleEl), toolbarSlot, content));
   root.replaceChildren(shell); cur = null; drawSide(); route();
