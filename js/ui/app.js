@@ -47,11 +47,11 @@ function dashRows() {
   return isFolded('dash') ? all.filter(r => r.classList.contains('active')) : all;
 }
 // The Settings area (its tabs, a service's page, Diagnostics, Backup) turns the sidebar into the Settings menu, like the guide's.
-const SET_ICON = { services: 'server', dashboards: 'grid', look: 'panel', popup: 'menu', diagnostics: 'refresh', backup: 'download' };
+const SET_ICON = { services: 'server', dashboards: 'grid', look: 'panel', popup: 'menu', diagnostics: 'refresh', security: 'download' };
 function settingsKey() {
   const [a, b] = location.hash.replace(/^#/, '').split('/').filter(Boolean);
   if (a === 'diagnostics' || (a === 'settings' && b === 'diagnostics')) return 'diagnostics';
-  if (a === 'backup') return 'backup';
+  if (a === 'security') return 'security';
   if (a !== 'settings') return '';
   return SET_TABS.some(t => t[0] === b) ? b : 'services';
 }
@@ -122,7 +122,7 @@ async function route() {
   else if (parts[0] === 'settings' && parts[1] === 'diagnostics') { location.replace('#/diagnostics'); return; }
   else if (parts[0] === 'settings') { title = 'Settings'; page = h('div', { class: 'scroll' }, parts[1] && !SET_TABS.some(t => t[0] === parts[1]) ? instancePage(app, parts[1]) : generalPage(app, settingsList, parts[1])); }
   else if (parts[0] === 'diagnostics') { title = 'Settings'; page = h('div', { class: 'scroll' }, diagPage(app, parts[1])); }
-  else if (parts[0] === 'backup') { title = 'Settings'; page = h('div', { class: 'scroll' }, backupPage(app)); }
+  else if (parts[0] === 'security') { title = 'Settings'; page = h('div', { class: 'scroll' }, backupPage(app)); }
   else if (parts[0] === 'guide') { location.replace('guide.html' + (parts[1] ? '#' + parts[1] : '')); return; }
   else if (parts[0] === 'whats-new') { title = "What's new"; page = h('div', { class: 'scroll' }, whatsNewPage()); if (s.lastSeenVersion !== VERSION) { s.lastSeenVersion = VERSION; await saveState(app.state); document.querySelectorAll('.update-dot').forEach(e => e.classList.remove('update-dot', 'at-icon')); } }
   else if (parts[0] === 'about') { location.replace('#/'); openAbout(); return; }

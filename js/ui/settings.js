@@ -155,8 +155,8 @@ function heightCard(app) {
     h('div', { class: 'sm muted', style: { margin: 0 } }, 'Short widgets grow to the minimum. Taller ones stop at the maximum and scroll inside. If they clash, the maximum wins. Set both to the same value for fixed-height widgets.'));
 }
 
-export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['diagnostics', 'Diagnostics'], ['backup', 'Backup and lock']];
-export const tabHref = k => (k === 'backup' ? '#/backup' : k === 'diagnostics' ? '#/diagnostics' : '#/settings/' + k);
+export const SET_TABS = [['services', 'Services'], ['dashboards', 'Dashboards'], ['look', 'Look and feel'], ['popup', 'Toolbar popup'], ['diagnostics', 'Diagnostics'], ['security', 'Security and backup']];
+export const tabHref = k => (k === 'security' ? '#/security' : k === 'diagnostics' ? '#/diagnostics' : '#/settings/' + k);
 export function generalPage(app, servicesCard, tab = 'services') {
   const s = app.state.settings, save = async () => { await saveState(app.state); app.rebuild(false); };
   const styles = [['logo', 'Logo · original colours'], ['logo-cyan', 'Logo · cyan'], ['mono', 'Monogram · brand colours'], ['mono-cyan', 'Monogram · cyan']];
@@ -183,7 +183,7 @@ export function generalPage(app, servicesCard, tab = 'services') {
           onclick: async () => { s.serviceOrder = v; if (v === 'custom' && !s.customOrderSet) { app.state.popupOrder = orderedServices(app.state.instances, { serviceOrder: 'alpha' }).map(i => i.id); s.customOrderSet = true; } await save(); stay(); } }, h('div', { style: { textAlign: 'left' } }, h('div', { class: 'ti' }, t), h('div', { class: 'su' }, d))))));
   const go = app.go, stay = () => go(location.hash || '#/settings');
   const cards = { services: () => [servicesCard(), layoutCard, hostsCard(app)], dashboards: () => [dashboardsCard(app), heightCard(app)], look: () => [appearance, behaviour], popup: () => [popupCard(app)] };
-  if (tab === 'backup') return backupPage(app);
+  if (tab === 'security') return backupPage(app);
   const cur = cards[tab] ? tab : 'services';
   return h('div', { class: 'page' }, ...cards[cur]());
 }

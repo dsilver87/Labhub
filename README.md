@@ -24,7 +24,7 @@ Then open a new tab, go to Settings → Services → Add service or instance, en
 
 `storage` and `alarms`. Access to each service address is requested when you add it (optional host permissions). No analytics, no third parties, and the extension only talks to the addresses you add (the one exception: Seerr posters fall back to TMDB's public image server if your Seerr cannot serve them).
 
-Service keys and passwords are stored unencrypted in the browser profile's extension storage unless you turn on **Settings → Backup and lock → Lock saved keys and passwords**, which encrypts them with a passphrase (AES-GCM, key from PBKDF2); you then unlock once per browser session. The passphrase is never stored and cannot be recovered. Backups can be encrypted with a passphrase too. Use a dedicated, least-privilege account or key for each service, and only turn on controls on a browser profile you trust.
+Service keys and passwords are stored unencrypted in the browser profile's extension storage unless you turn on **Settings → Security and backup → Lock saved keys and passwords**, which encrypts them with a passphrase (AES-GCM, key from PBKDF2); you then unlock once per browser session. The passphrase is never stored and cannot be recovered. Backups can be encrypted with a passphrase too. Use a dedicated, least-privilege account or key for each service, and only turn on controls on a browser profile you trust.
 
 ## Development
 

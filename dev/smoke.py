@@ -23,7 +23,7 @@ async def main():
             page.on('pageerror', lambda e: problems.append(f'pageerror: {e}'))
             page.on('console', lambda m: problems.append(f'console.{m.type}: {m.text}') if m.type == 'error' and not IGNORE.search(m.text) else None)
         await pg.goto(base + 'app.html'); await pg.evaluate('s=>chrome.storage.local.set({state:s})', STATE)
-        views = ['#/', '#/settings', '#/settings/new', '#/settings/a', '#/settings/c', '#/diagnostics', '#/backup', '#/whats-new']
+        views = ['#/', '#/settings', '#/settings/new', '#/settings/a', '#/settings/c', '#/diagnostics', '#/security', '#/whats-new']
         for i, v in enumerate(views):
             await pg.goto(base + 'app.html' + v); await pg.reload(); await pg.wait_for_timeout(700)
             if v == '#/settings/new': await pg.locator('.tile').first.click(); await pg.wait_for_timeout(300)
